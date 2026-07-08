@@ -52,6 +52,7 @@ public class GameEventManager
         Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Partida finalizada. Voltando ao aquecimento...");
         Console.WriteLine("[Brics] [Live] Fim da partida detectado. Reset automatico em 8 segundos.");
         _ = _rankStatsManager?.FinishAndSendAsync();
+        _matchRoundLiveManager.StopLive();
 
         _plugin.AddTimer(8.0f, () =>
         {

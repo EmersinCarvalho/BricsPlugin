@@ -12,7 +12,12 @@
   "min_players_ready": 10,
   "rank_enabled": true,
   "rank_api_url": "https://seudominio.com/api/ranks/matches/end",
-  "rank_api_token": "TOKEN_SECRETO"
+  "rank_api_token": "TOKEN_SECRETO",
+  "demo_enabled": true,
+  "demo_prefix": "brics",
+  "demo_api_url": "https://seudominio.com/api/demos",
+  "demo_api_token": "TOKEN_SECRETO",
+  "demo_auto_record": true,
   "ConfigVersion": 1
 }
 

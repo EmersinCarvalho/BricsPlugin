@@ -52,6 +52,21 @@ public class BricsConfig : BasePluginConfig
 
     [JsonPropertyName("rank_api_token")]
     public string RankApiToken { get; set; } = "";
+
+    [JsonPropertyName("demo_enabled")]
+    public bool DemoEnabled { get; set; } = true;
+
+    [JsonPropertyName("demo_prefix")]
+    public string DemoPrefix { get; set; } = "brics";
+
+    [JsonPropertyName("demo_api_url")]
+    public string DemoApiUrl { get; set; } = "";
+
+    [JsonPropertyName("demo_api_token")]
+    public string DemoApiToken { get; set; } = "";
+
+    [JsonPropertyName("demo_auto_record")]
+    public bool DemoAutoRecord { get; set; } = true;
 }
 
 /// <summary>
@@ -79,9 +94,11 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     private IMatchRoundLiveManager? _matchRoundLiveManager;
     private IPlayerDisciplineManager? _playerDisciplineManager;
     private IRankStatsManager? _rankStatsManager;
+    private IDemoManager? _demoManager;
     private MatchMapFlowManager? _matchMapFlowManager;
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
+    private string? _currentMapName;
 
     // Commands
     private SystemCommands? _systemCommands;
@@ -143,6 +160,11 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
             Console.WriteLine("[Brics] ⚠ Sistema MIX: Configure 'match_api_url' no arquivo de configuração");
         }
 
+        Console.WriteLine($"[Brics] Sistema Demo: {(Config.DemoEnabled ? "ATIVO" : "INATIVO")}");
+        Console.WriteLine($"[Brics] Demo auto record: {(Config.DemoAutoRecord ? "ATIVO" : "INATIVO")}");
+        if (!string.IsNullOrWhiteSpace(Config.DemoApiUrl))
+            Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
+
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
         Console.WriteLine("[Brics] ========================================");
@@ -184,6 +206,9 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         _rankStatsManager = new RankStatsManager(rankApiClient, Config.RankEnabled);
         Console.WriteLine($"[Brics] [Init] RankStatsManager inicializado: {(Config.RankEnabled ? "ativo" : "inativo")}");
 
+        _demoManager = new DemoManager(this, Config);
+        Console.WriteLine($"[Brics] [Init] DemoManager inicializado: {(Config.DemoEnabled ? "ativo" : "inativo")}");
+
         // Match Manager (MIX System)
         if (!string.IsNullOrWhiteSpace(Config.MatchApiUrl))
         {
@@ -215,7 +240,7 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
             Console.WriteLine($"[Brics] [Init] ✓ KnifeRoundManager inicializado");
 
             // Match Round Live Manager
-            _matchRoundLiveManager = new MatchRoundLiveManager(this, _rankStatsManager);
+            _matchRoundLiveManager = new MatchRoundLiveManager(this, _rankStatsManager, Config.DemoAutoRecord ? _demoManager : null);
             Console.WriteLine($"[Brics] [Init] ✓ MatchRoundLiveManager inicializado");
 
             // Conecta LiveManager ao KnifeRoundManager
@@ -281,6 +306,10 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
             _chatManager
         );
         Console.WriteLine("[Brics] [Init] ✓ MatchCommands inicializado");
+        AddCommand("css_demostart", "Inicia manualmente a gravacao CSTV/GOTV", OnDemoStartCommand);
+        AddCommand("css_demostop", "Para a gravacao CSTV/GOTV atual", OnDemoStopCommand);
+        AddCommand("css_demostatus", "Mostra o estado da gravacao CSTV/GOTV", OnDemoStatusCommand);
+        Console.WriteLine("[Brics] [Init] Demo commands inicializados");
     }
 
     /// <summary>
@@ -402,7 +431,103 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     /// </summary>
     private void OnMapStart(string mapName)
     {
+        _currentMapName = mapName;
         _matchMapFlowManager?.OnMapStart(mapName);
+    }
+
+    public void StartDemoRecording(string? matchId = null, string? mapName = null)
+    {
+        _demoManager?.StartDemo(matchId, mapName ?? _currentMapName);
+    }
+
+    public void StopDemoRecording()
+    {
+        _demoManager?.StopDemo();
+    }
+
+    private void OnDemoStartCommand(CCSPlayerController? player, CommandInfo commandInfo)
+    {
+        if (!CanUseAdminCommand(player))
+        {
+            RespondToDemoCommand(player, commandInfo, "Apenas administradores podem usar este comando!");
+            return;
+        }
+
+        if (_demoManager == null)
+        {
+            RespondToDemoCommand(player, commandInfo, "DemoManager nao esta inicializado.");
+            return;
+        }
+
+        if (_demoManager.IsRecording)
+        {
+            RespondToDemoCommand(player, commandInfo, $"Ja esta gravando: {_demoManager.CurrentDemoName}");
+            return;
+        }
+
+        var matchId = commandInfo.ArgCount > 1 ? commandInfo.GetArg(1) : _matchManager?.GetCurrentMix()?.MatchId.ToString();
+        var mapName = commandInfo.ArgCount > 2 ? commandInfo.GetArg(2) : _currentMapName;
+
+        _demoManager.StartDemo(matchId, mapName);
+        RespondToDemoCommand(player, commandInfo, _demoManager.IsRecording
+            ? $"Gravacao iniciada: {_demoManager.CurrentDemoName}"
+            : "Nao foi possivel iniciar a gravacao. Verifique o console.");
+    }
+
+    private void OnDemoStopCommand(CCSPlayerController? player, CommandInfo commandInfo)
+    {
+        if (!CanUseAdminCommand(player))
+        {
+            RespondToDemoCommand(player, commandInfo, "Apenas administradores podem usar este comando!");
+            return;
+        }
+
+        if (_demoManager == null || !_demoManager.IsRecording)
+        {
+            RespondToDemoCommand(player, commandInfo, "Nenhuma demo esta em gravacao.");
+            return;
+        }
+
+        var demoName = _demoManager.CurrentDemoName;
+        _demoManager.StopDemo();
+        RespondToDemoCommand(player, commandInfo, $"Gravacao parada: {demoName}");
+    }
+
+    private void OnDemoStatusCommand(CCSPlayerController? player, CommandInfo commandInfo)
+    {
+        if (!CanUseAdminCommand(player))
+        {
+            RespondToDemoCommand(player, commandInfo, "Apenas administradores podem usar este comando!");
+            return;
+        }
+
+        if (_demoManager?.IsRecording == true)
+            RespondToDemoCommand(player, commandInfo, $"Gravando: {_demoManager.CurrentDemoName}");
+        else
+            RespondToDemoCommand(player, commandInfo, "Nao esta gravando demo.");
+    }
+
+    private bool CanUseAdminCommand(CCSPlayerController? player)
+    {
+        if (player == null)
+            return true;
+
+        if (!player.IsValid)
+            return false;
+
+        if (_cargoManager == null)
+            return false;
+
+        var cargoId = _cargoManager.GetPlayerRank(player.SteamID.ToString());
+        return cargoId == 3 || cargoId == 4 || cargoId == 6;
+    }
+
+    private static void RespondToDemoCommand(CCSPlayerController? player, CommandInfo commandInfo, string message)
+    {
+        if (player != null && player.IsValid)
+            player.PrintToChat($" {ChatColors.Gold}[Demo]{ChatColors.Default} {message}");
+        else
+            commandInfo.ReplyToCommand($"[Brics] [Demo] {message}");
     }
 
     /// <summary>

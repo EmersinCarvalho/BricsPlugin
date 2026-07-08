@@ -19,6 +19,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
     private readonly BasePlugin _plugin;
     private readonly IBeforeMatchRoundLiveManager _beforeLiveManager;
     private readonly IRankStatsManager? _rankStatsManager;
+    private readonly IDemoManager? _demoManager;
     private MatchApiResponse? _matchConfig;
     private bool _team1IsCT;
     private bool _isLive;
@@ -26,10 +27,11 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
 
     public bool IsLive => _isLive;
 
-    public MatchRoundLiveManager(BasePlugin plugin, IRankStatsManager? rankStatsManager = null)
+    public MatchRoundLiveManager(BasePlugin plugin, IRankStatsManager? rankStatsManager = null, IDemoManager? demoManager = null)
     {
         _plugin = plugin;
         _rankStatsManager = rankStatsManager;
+        _demoManager = demoManager;
         _beforeLiveManager = new BeforeMatchRoundLiveManager(plugin);
     }
 
@@ -39,13 +41,16 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         _team1IsCT = team1IsCT;
         _isLive = true;
         var generation = ++_generation;
+        var mapName = config.MapList.FirstOrDefault();
 
         Console.WriteLine("[Brics] [Live] Preparando partida live");
+        _demoManager?.StartDemo(config.MatchId.ToString(), mapName);
         _beforeLiveManager.PrepareAndStart(config, team1IsCT, () => BeginLive(config, team1IsCT, generation));
     }
 
     public void StopLive()
     {
+        _demoManager?.StopDemo();
         _isLive = false;
         _matchConfig = null;
         _generation++;
