@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "mensagem_boas_vindas": "Welcome to server, {NOME}!\nUse !ws to choose your skins\nVisit brics.pt",
+  "mostrar_no_chat": true,
+  "mostrar_no_centro": true,
+  "cor_mensagem": "Gold"
+}

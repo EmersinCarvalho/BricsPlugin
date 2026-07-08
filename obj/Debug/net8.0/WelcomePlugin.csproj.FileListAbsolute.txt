@@ -1,0 +1,12 @@
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.csproj.AssemblyReference.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.GeneratedMSBuildEditorConfig.editorconfig
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.AssemblyInfoInputs.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.AssemblyInfo.cs
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.csproj.CoreCompileInputs.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\WelcomePlugin.deps.json
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\WelcomePlugin.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\WelcomePlugin.pdb
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\refint\WelcomePlugin.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\WelcomePlugin.pdb
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\ref\WelcomePlugin.dll

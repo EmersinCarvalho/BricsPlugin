@@ -1,0 +1,8 @@
+{
+  "mensagem_boas_vindas": "Welcome to server, {NOME}!",
+  "mostrar_no_chat": true,
+  "mostrar_no_centro": true,
+  "cor_mensagem": "Green",
+  "api_url": "https://brics.pt/api/cargos",
+  "api_token": ""
+}

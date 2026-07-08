@@ -1,0 +1,186 @@
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Utils;
+using Brics.Models;
+
+namespace Brics.Managers;
+
+public interface IBeforeKnifeRoundManager
+{
+    bool IsWaitingForPlayers { get; }
+    void PrepareAndStart(MatchApiResponse config, Action<MatchApiResponse> startKnifeRound);
+    bool ForceStartKnifeRound();
+}
+
+public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
+{
+    private readonly BasePlugin _plugin;
+    private readonly IWarmupManager? _warmupManager;
+    private int _preparationGeneration;
+    private int _forcedGeneration = -1;
+    private bool _isWaitingForPlayers;
+
+    public bool IsWaitingForPlayers => _isWaitingForPlayers;
+
+    public BeforeKnifeRoundManager(BasePlugin plugin, IWarmupManager? warmupManager = null)
+    {
+        _plugin = plugin;
+        _warmupManager = warmupManager;
+    }
+
+    public void PrepareAndStart(MatchApiResponse config, Action<MatchApiResponse> startKnifeRound)
+    {
+        var generation = ++_preparationGeneration;
+        _forcedGeneration = -1;
+        _isWaitingForPlayers = true;
+        Console.WriteLine("[Brics] [BeforeKnife] Preparando espera por todos os jogadores");
+
+        EndDeathmatch();
+        StartWaitingWarmup();
+        MovePlayersToKnifeTeams(config);
+        MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
+
+        var requiredPlayers = GetRequiredPlayerIds(config);
+        var connectedCount = CountConnectedMatchPlayers(requiredPlayers);
+        Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Aguardando jogadores para a faca: {ChatColors.Green}{connectedCount}/{requiredPlayers.Count}{ChatColors.Default}.");
+
+        WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0);
+    }
+
+    private void WaitForAllPlayers(
+        MatchApiResponse config,
+        HashSet<string> requiredPlayers,
+        Action<MatchApiResponse> startKnifeRound,
+        int generation,
+        int elapsedSeconds)
+    {
+        if (generation != _preparationGeneration)
+            return;
+
+        MovePlayersToKnifeTeams(config);
+        MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
+
+        var connectedCount = CountConnectedMatchPlayers(requiredPlayers);
+        if (connectedCount >= requiredPlayers.Count || _forcedGeneration == generation)
+        {
+            var wasForced = _forcedGeneration == generation;
+            _isWaitingForPlayers = false;
+
+            Console.WriteLine($"[Brics] [BeforeKnife] Iniciando faca ({connectedCount}/{requiredPlayers.Count}, forcado={wasForced}).");
+            if (!wasForced)
+                Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} Todos os jogadores conectados. Iniciando round de faca...");
+
+            Server.ExecuteCommand("mp_ignore_round_win_conditions 0");
+            Server.ExecuteCommand("mp_warmup_pausetimer 0");
+            Server.ExecuteCommand("mp_warmup_end");
+
+            // Mesma espera usada pelo !rr antes de StartKnifeRound.
+            _plugin.AddTimer(1.0f, () =>
+            {
+                if (generation != _preparationGeneration)
+                    return;
+
+                if (_forcedGeneration != generation &&
+                    CountConnectedMatchPlayers(requiredPlayers) < requiredPlayers.Count)
+                {
+                    _isWaitingForPlayers = true;
+                    StartWaitingWarmup();
+                    WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0);
+                    return;
+                }
+
+                MovePlayersToKnifeTeams(config);
+                MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
+                startKnifeRound(config);
+            });
+            return;
+        }
+
+        if (elapsedSeconds > 0 && elapsedSeconds % 15 == 0)
+        {
+            Console.WriteLine($"[Brics] [BeforeKnife] Aguardando jogadores ({connectedCount}/{requiredPlayers.Count})");
+            Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Aguardando jogadores para a faca: {ChatColors.Green}{connectedCount}/{requiredPlayers.Count}{ChatColors.Default}.");
+        }
+
+        _plugin.AddTimer(1.0f, () =>
+            WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, elapsedSeconds + 1));
+    }
+
+    public bool ForceStartKnifeRound()
+    {
+        if (!_isWaitingForPlayers)
+            return false;
+
+        _forcedGeneration = _preparationGeneration;
+        return true;
+    }
+
+    private static void StartWaitingWarmup()
+    {
+        Server.ExecuteCommand("bot_quota_mode normal");
+        Server.ExecuteCommand("bot_join_after_player 0");
+        Server.ExecuteCommand("bot_quota 0");
+        Server.ExecuteCommand("mp_ignore_round_win_conditions 1");
+        Server.ExecuteCommand("mp_warmuptime 999999");
+        Server.ExecuteCommand("mp_warmup_pausetimer 1");
+        Server.ExecuteCommand("mp_warmup_start");
+    }
+
+    private static HashSet<string> GetRequiredPlayerIds(MatchApiResponse config)
+    {
+        var requiredPlayers = new HashSet<string>(config.Team1.Players.Keys, StringComparer.Ordinal);
+        requiredPlayers.UnionWith(config.Team2.Players.Keys);
+        return requiredPlayers;
+    }
+
+    private static int CountConnectedMatchPlayers(HashSet<string> requiredPlayers)
+    {
+        return Utilities.GetPlayers()
+            .Where(player => player != null && player.IsValid && !player.IsBot)
+            .Where(player => player.Connected == PlayerConnectedState.Connected)
+            .Select(player => player.SteamID.ToString())
+            .Distinct(StringComparer.Ordinal)
+            .Count(requiredPlayers.Contains);
+    }
+
+    private void EndDeathmatch()
+    {
+        _warmupManager?.ResetState();
+
+        Server.ExecuteCommand("mp_warmup_pausetimer 0");
+        Server.ExecuteCommand("mp_warmup_end");
+        Server.ExecuteCommand("mp_unpause_match");
+
+        Server.ExecuteCommand("mp_teammates_are_enemies 0");
+        Server.ExecuteCommand("mp_randomspawn 0");
+        Server.ExecuteCommand("mp_randomspawn_los 0");
+        Server.ExecuteCommand("mp_dm_teammode 0");
+        Server.ExecuteCommand("mp_respawn_on_death_ct 0");
+        Server.ExecuteCommand("mp_respawn_on_death_t 0");
+        Server.ExecuteCommand("mp_respawnwavetime_ct 0");
+        Server.ExecuteCommand("mp_respawnwavetime_t 0");
+        Server.ExecuteCommand("mp_respawn_immunitytime 0");
+        Server.ExecuteCommand("mp_ignore_round_win_conditions 0");
+    }
+
+    private static void MovePlayersToKnifeTeams(MatchApiResponse config)
+    {
+        foreach (var player in Utilities.GetPlayers().Where(player => player != null && player.IsValid && !player.IsBot))
+        {
+            var team = GetKnifeTeam(config, player.SteamID.ToString());
+            if (team != CsTeam.None && player.Team != team)
+                player.ChangeTeam(team);
+        }
+    }
+
+    private static CsTeam GetKnifeTeam(MatchApiResponse config, string steamId)
+    {
+        if (config.Team1.Players.ContainsKey(steamId))
+            return CsTeam.CounterTerrorist;
+
+        if (config.Team2.Players.ContainsKey(steamId))
+            return CsTeam.Terrorist;
+
+        return CsTeam.None;
+    }
+}

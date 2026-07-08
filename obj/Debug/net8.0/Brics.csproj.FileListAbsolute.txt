@@ -1,0 +1,12 @@
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\Brics.deps.json
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\Brics.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\bin\Debug\net8.0\Brics.pdb
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.csproj.AssemblyReference.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.GeneratedMSBuildEditorConfig.editorconfig
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.AssemblyInfoInputs.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.AssemblyInfo.cs
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.csproj.CoreCompileInputs.cache
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\refint\Brics.dll
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\Brics.pdb
+c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Debug\net8.0\ref\Brics.dll

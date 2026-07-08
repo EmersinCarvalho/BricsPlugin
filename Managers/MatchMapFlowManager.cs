@@ -1,0 +1,47 @@
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API;
+
+namespace Brics.Managers;
+
+public class MatchMapFlowManager
+{
+    private const string WarmupMap = "de_mirage";
+    private readonly BasePlugin _plugin;
+    private readonly IMatchManager? _matchManager;
+    private readonly IWarmupManager? _warmupManager;
+
+    public MatchMapFlowManager(BasePlugin plugin, IMatchManager? matchManager, IWarmupManager? warmupManager)
+    {
+        _plugin = plugin;
+        _matchManager = matchManager;
+        _warmupManager = warmupManager;
+    }
+
+    public void OnMapStart(string mapName)
+    {
+        Console.WriteLine($"[Brics] OnMapStart: {mapName}");
+        _matchManager?.SetCurrentMap(mapName);
+
+        if (_matchManager?.TryLoadSavedMixState() == true)
+        {
+            if (_matchManager.GetCurrentMix()?.IsStarted == true)
+            {
+                _matchManager.ContinueStartedMatchAfterMapLoad();
+                return;
+            }
+
+            Console.WriteLine("[Brics] [Mix] Estado restaurado. Iniciando mata-mata ate todos usarem !mix.");
+        }
+
+        if (!string.Equals(mapName, WarmupMap, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"[Brics] [Warmup] Mudando para mapa fixo do mata-mata: {WarmupMap}");
+            Server.ExecuteCommand("game_type 1");
+            Server.ExecuteCommand("game_mode 2");
+            _plugin.AddTimer(1.0f, () => Server.ExecuteCommand($"changelevel {WarmupMap}"));
+            return;
+        }
+
+        _plugin.AddTimer(3.0f, () => _warmupManager?.StartWarmup());
+    }
+}

@@ -1,1 +1,0 @@
-C:\Users\Anjo-PC\Documents\csplugin\ServerMaster\release\win-unpacked\ServerMaster CS2.exe: bad option: --enable-logging
