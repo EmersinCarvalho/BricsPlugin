@@ -36,14 +36,14 @@ public class SystemCommands
     /// <summary>
     /// Comando para recarregar a configuração do plugin
     /// </summary>
-    [ConsoleCommand("css_brics_reload", "Recarrega a configuração do plugin")]
+    [ConsoleCommand("css_brics_reload", "Mostra como alterar a configuracao embutida do plugin")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_AND_SERVER)]
     public void OnReloadCommand(CCSPlayerController? player, CommandInfo commandInfo)
     {
         // Executa a ação de reload
         _reloadConfigAction?.Invoke();
         
-        string resposta = "Configuração do Brics recarregada!";
+        string resposta = "Configuracao embutida no plugin. Altere Cvars/BricsCvars.cs e recompile a DLL.";
         
         if (player != null && player.IsValid)
             player.PrintToChat($" {ChatColors.Green}[Brics]{ChatColors.Default} {resposta}");

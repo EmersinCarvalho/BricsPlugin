@@ -2590,7 +2590,7 @@
   },
   "projectFileDependencyGroups": {
     "net8.0": [
-      "CounterStrikeSharp.API >= *"
+      "CounterStrikeSharp.API >= 1.0.367"
     ]
   },
   "packageFolders": {
@@ -2599,11 +2599,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "c:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+      "projectUniqueName": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
       "projectName": "Brics",
-      "projectPath": "c:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+      "projectPath": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
       "packagesPath": "C:\\Users\\Anjo-PC\\.nuget\\packages\\",
-      "outputPath": "c:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\obj\\",
+      "outputPath": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Anjo-PC\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -2637,7 +2637,7 @@
         "dependencies": {
           "CounterStrikeSharp.API": {
             "target": "Package",
-            "version": "[*, )"
+            "version": "[1.0.367, )"
           }
         },
         "imports": [

@@ -2,7 +2,7 @@
 {
   // Configuracoes gerais e mensagem de boas-vindas.
   "enabled": true,
-  "mensagem_boas_vindas": "BEM VINDO AO SERVIDOR BRICS, {NOME}!\nUse !WS PARA MUDAR AS SKINS\nVisit brics.pt",
+  "mensagem_boas_vindas": "BEM VINDO AO SERVIDOR BRICS, {NOME}!\nUse !help E VEJA OS COMANDOS DISPONIVEIS!",
   "mostrar_no_chat": true,
   "mostrar_no_centro": true,
   "cor_mensagem": "Green",
@@ -16,8 +16,8 @@
 
   // Configuracoes do sistema de ranks/estatisticas.
   "rank_enabled": true,
-  "rank_api_url": "https://seudominio.com/api/ranks/matches/end",
-  "rank_api_token": "TOKEN_SECRETO",
+  "rank_api_url": "https://mixcs2.pt/api/ranks/matches/end",
+  "rank_api_token": "B11380924DBDCFE2DDFAA74C837A4740",
 
   // Configuracoes de gravacao, envio e armazenamento local de demos.
   "demo_enabled": true,
@@ -25,6 +25,9 @@
   "demo_api_url": "https://seudominio.com/api/demos",
   "demo_api_token": "TOKEN_SECRETO",
   "demo_auto_record": true,
+  "demo_server_storage_enabled": true,
+  "demo_server_storage_folder": "demos",
+  "demo_server_storage_max_files": 7,
 
   // Versao da configuracao do CounterStrikeSharp.
   "ConfigVersion": 1

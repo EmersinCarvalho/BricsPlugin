@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "OWZhSoYSWSE=",
+  "dgSpecHash": "6eSse9B9qpo=",
   "success": true,
-  "projectFilePath": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+  "projectFilePath": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Anjo-PC\\.nuget\\packages\\counterstrikesharp.api\\1.0.367\\counterstrikesharp.api.1.0.367.nupkg.sha512",
     "C:\\Users\\Anjo-PC\\.nuget\\packages\\fastgenericnew\\3.3.1\\fastgenericnew.3.3.1.nupkg.sha512",

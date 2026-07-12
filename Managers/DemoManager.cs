@@ -12,6 +12,7 @@ public class DemoManager : IDemoManager
 {
     private readonly BasePlugin _plugin;
     private readonly BricsConfig _config;
+    private readonly IDemoStorageManager? _demoStorageManager;
     private readonly HttpClient _httpClient;
     private string? _currentMatchId;
     private string? _currentMapName;
@@ -19,10 +20,11 @@ public class DemoManager : IDemoManager
     public bool IsRecording { get; private set; }
     public string? CurrentDemoName { get; private set; }
 
-    public DemoManager(BasePlugin plugin, BricsConfig config)
+    public DemoManager(BasePlugin plugin, BricsConfig config, IDemoStorageManager? demoStorageManager = null)
     {
         _plugin = plugin;
         _config = config;
+        _demoStorageManager = demoStorageManager;
         _httpClient = new HttpClient();
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("BricsPlugin/2.4.0");
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -92,6 +94,9 @@ public class DemoManager : IDemoManager
 
         if (!string.IsNullOrWhiteSpace(demoName) && !string.IsNullOrWhiteSpace(_config.DemoApiUrl))
             _ = SendDemoToApiAsync(demoName, matchId, mapName);
+
+        if (!string.IsNullOrWhiteSpace(demoName))
+            _plugin.AddTimer(3.0f, () => _demoStorageManager?.StoreDemo(demoName));
     }
 
     private string BuildDemoName(string? matchId, string? mapName)

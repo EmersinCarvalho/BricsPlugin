@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj": {}
+    "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj": {
+    "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+        "projectUniqueName": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
         "projectName": "Brics",
-        "projectPath": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+        "projectPath": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
         "packagesPath": "C:\\Users\\Anjo-PC\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\obj\\",
+        "outputPath": "C:\\Users\\Anjo-PC\\Documents\\GitHub\\BricsPlugin\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Anjo-PC\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -45,7 +45,7 @@
           "dependencies": {
             "CounterStrikeSharp.API": {
               "target": "Package",
-              "version": "[*, )"
+              "version": "[1.0.367, )"
             }
           },
           "imports": [

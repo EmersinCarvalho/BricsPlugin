@@ -11,6 +11,8 @@ O modulo nao faz renderizacao de highlights. Nesta etapa ele apenas:
 - inicia a gravacao da demo;
 - para a gravacao no fim da partida;
 - gera um nome seguro para o arquivo;
+- copia a demo para uma pasta local do servidor;
+- mantem no maximo 7 demos locais, removendo a mais antiga;
 - envia os dados da demo para uma API, quando configurada.
 
 ## Configuracao
@@ -23,7 +25,10 @@ Adicione ou ajuste as chaves abaixo no arquivo de configuracao do plugin:
   "demo_prefix": "brics",
   "demo_api_url": "https://seudominio.com/api/demos",
   "demo_api_token": "TOKEN_SECRETO",
-  "demo_auto_record": true
+  "demo_auto_record": true,
+  "demo_server_storage_enabled": true,
+  "demo_server_storage_folder": "demos",
+  "demo_server_storage_max_files": 7
 }
 ```
 
@@ -34,6 +39,9 @@ Adicione ou ajuste as chaves abaixo no arquivo de configuracao do plugin:
 - `demo_api_url`: endpoint que recebera os dados da demo quando a gravacao parar.
 - `demo_api_token`: token enviado no header `Authorization: Bearer TOKEN`.
 - `demo_auto_record`: inicia e para gravacao automaticamente junto com a partida live.
+- `demo_server_storage_enabled`: ativa ou desativa a copia local da demo no servidor.
+- `demo_server_storage_folder`: pasta local onde as demos serao guardadas. Se for caminho relativo, sera criada dentro da pasta do plugin.
+- `demo_server_storage_max_files`: quantidade maxima de demos mantidas localmente. O padrao e `7`.
 
 ## Nome da Demo
 
@@ -83,7 +91,10 @@ css_demostart 123 de_mirage
 
 Para a gravacao atual.
 
-Depois de parar, se `demo_api_url` estiver configurada, o plugin envia os dados para a API.
+Depois de parar:
+
+- se `demo_server_storage_enabled` estiver ativo, o plugin tenta copiar a demo para a pasta local configurada;
+- se `demo_api_url` estiver configurada, o plugin envia os dados para a API.
 
 ### css_demostatus
 
@@ -178,6 +189,41 @@ Header de autenticacao, quando `demo_api_token` estiver configurado:
 Authorization: Bearer TOKEN
 ```
 
+## Armazenamento Local no Servidor
+
+O armazenamento local e feito por um modulo separado:
+
+```txt
+Managers/DemoStorageManager.cs
+```
+
+Esse modulo e responsavel apenas por:
+
+- localizar a demo gerada pelo `tv_record`;
+- copiar a demo para a pasta configurada em `demo_server_storage_folder`;
+- manter no maximo `demo_server_storage_max_files` arquivos `.dem`;
+- apagar a demo mais antiga quando o limite for ultrapassado.
+
+Por padrao, a pasta e:
+
+```txt
+demos
+```
+
+Como o caminho e relativo, ela sera criada dentro da pasta do plugin. Para usar uma pasta absoluta do servidor, configure um caminho completo em `demo_server_storage_folder`.
+
+Exemplo:
+
+```json
+{
+  "demo_server_storage_enabled": true,
+  "demo_server_storage_folder": "demos",
+  "demo_server_storage_max_files": 7
+}
+```
+
+Observacao: o CS2/CSTV ainda e quem cria o arquivo original da demo quando o comando `tv_record` e executado. O `DemoStorageManager` faz uma copia de seguranca para a pasta configurada depois do `tv_stoprecord`.
+
 ## Prompt para Criar a Rota Backend
 
 Use o prompt abaixo para orientar um agente a implementar a rota que recebe os dados da demo:
@@ -246,7 +292,7 @@ Requisitos:
    - erro ao salvar no banco.
 
 Importante:
-Nao implementar upload do arquivo .dem nesta etapa. Esta rota recebe apenas os metadados da demo gerados pelo plugin. O arquivo fisico da demo continua no servidor CS2/CSTV.
+Nao implementar upload do arquivo .dem nesta etapa. Esta rota recebe apenas os metadados da demo gerados pelo plugin. O arquivo fisico da demo continua no servidor CS2/CSTV e uma copia local pode ser mantida pelo DemoStorageManager.
 
 Entregue:
 - codigo completo da rota;
@@ -261,6 +307,8 @@ Entregue:
 
 - `Managers/IDemoManager.cs`: contrato do modulo de demos.
 - `Managers/DemoManager.cs`: implementacao da gravacao, sanitizacao e envio para API.
+- `Managers/IDemoStorageManager.cs`: contrato do modulo de armazenamento local.
+- `Managers/DemoStorageManager.cs`: copia local da demo e retencao de arquivos antigos.
 - `Brics.cs`: configuracao, inicializacao do manager e comandos admin.
 - `Managers/MatchRoundLiveManager.cs`: inicio e parada automatica no fluxo live.
 - `Managers/GameEventManager.cs`: parada da demo quando o fim da partida e detectado.

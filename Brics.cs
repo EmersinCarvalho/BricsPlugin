@@ -3,6 +3,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
 using System.Text.Json.Serialization;
+using Brics.Cvars;
 using Brics.Managers;
 using Brics.Commands;
 using Brics.Models;
@@ -67,12 +68,21 @@ public class BricsConfig : BasePluginConfig
 
     [JsonPropertyName("demo_auto_record")]
     public bool DemoAutoRecord { get; set; } = true;
+
+    [JsonPropertyName("demo_server_storage_enabled")]
+    public bool DemoServerStorageEnabled { get; set; } = true;
+
+    [JsonPropertyName("demo_server_storage_folder")]
+    public string DemoServerStorageFolder { get; set; } = "demos";
+
+    [JsonPropertyName("demo_server_storage_max_files")]
+    public int DemoServerStorageMaxFiles { get; set; } = 7;
 }
 
 /// <summary>
 /// Plugin principal Brics - Coordena todos os módulos
 /// </summary>
-public class Brics : BasePlugin, IPluginConfig<BricsConfig>
+public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
     public override string ModuleVersion => "2.4.0";
@@ -95,6 +105,7 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     private IPlayerDisciplineManager? _playerDisciplineManager;
     private IRankStatsManager? _rankStatsManager;
     private IDemoManager? _demoManager;
+    private IDemoStorageManager? _demoStorageManager;
     private MatchMapFlowManager? _matchMapFlowManager;
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
@@ -104,16 +115,13 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     private SystemCommands? _systemCommands;
     private ChatCommandRouter? _chatCommandRouter;
 
-    public void OnConfigParsed(BricsConfig config)
-    {
-        Config = config;
-    }
-
     public override void Load(bool hotReload)
     {
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Iniciando plugin Brics v2.4.0 (Sistema MIX)");
         Console.WriteLine("[Brics] ========================================");
+
+        LoadEmbeddedConfig();
 
         // Inicializa os Managers
         InitializeManagers();
@@ -127,9 +135,9 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         // Registra os listeners
         RegisterListeners();
 
-        // Informações sobre configuração
-        Console.WriteLine("[Brics] Arquivo de configuração: csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json");
-        Console.WriteLine("[Brics] Use 'css_brics_reload' para recarregar configurações");
+        // Informacoes sobre configuracao
+        Console.WriteLine("[Brics] Configuracao embutida no plugin via Cvars/BricsCvars.cs");
+        Console.WriteLine("[Brics] Para alterar URLs/tokens, edite BricsCvars.cs e recompile a DLL");
 
         // Informações sobre o sistema de cargos
         if (string.IsNullOrWhiteSpace(Config.ApiUrl))
@@ -162,12 +170,21 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
 
         Console.WriteLine($"[Brics] Sistema Demo: {(Config.DemoEnabled ? "ATIVO" : "INATIVO")}");
         Console.WriteLine($"[Brics] Demo auto record: {(Config.DemoAutoRecord ? "ATIVO" : "INATIVO")}");
+        Console.WriteLine($"[Brics] Demo storage local: {(Config.DemoServerStorageEnabled ? "ATIVO" : "INATIVO")} (max {Config.DemoServerStorageMaxFiles})");
         if (!string.IsNullOrWhiteSpace(Config.DemoApiUrl))
             Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
 
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
         Console.WriteLine("[Brics] ========================================");
+    }
+
+    private void LoadEmbeddedConfig()
+    {
+        Config = BricsCvars.CreateConfig();
+        Console.WriteLine("[Brics] Configuracao embutida carregada");
+        Console.WriteLine($"[Brics] Config api_url: {(string.IsNullOrWhiteSpace(Config.ApiUrl) ? "VAZIA" : Config.ApiUrl)}");
+        Console.WriteLine($"[Brics] Config match_api_url: {(string.IsNullOrWhiteSpace(Config.MatchApiUrl) ? "VAZIA" : Config.MatchApiUrl)}");
     }
 
     /// <summary>
@@ -206,7 +223,10 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         _rankStatsManager = new RankStatsManager(rankApiClient, Config.RankEnabled);
         Console.WriteLine($"[Brics] [Init] RankStatsManager inicializado: {(Config.RankEnabled ? "ativo" : "inativo")}");
 
-        _demoManager = new DemoManager(this, Config);
+        _demoStorageManager = new DemoStorageManager(this, Config);
+        Console.WriteLine($"[Brics] [Init] DemoStorageManager inicializado: {(Config.DemoServerStorageEnabled ? "ativo" : "inativo")}");
+
+        _demoManager = new DemoManager(this, Config, _demoStorageManager);
         Console.WriteLine($"[Brics] [Init] DemoManager inicializado: {(Config.DemoEnabled ? "ativo" : "inativo")}");
 
         // Match Manager (MIX System)
@@ -422,8 +442,7 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     /// </summary>
     private void ReloadConfiguration()
     {
-        Console.WriteLine("[Brics] Recarga de configuração solicitada");
-        Console.WriteLine("[Brics] ATENÇÃO: Funcionalidade de recarga será implementada em versão futura");
+        Console.WriteLine("[Brics] Configuracao embutida no plugin. Altere Cvars/BricsCvars.cs e recompile a DLL.");
     }
 
     /// <summary>
