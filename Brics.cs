@@ -54,6 +54,12 @@ public class BricsConfig : BasePluginConfig
     [JsonPropertyName("rank_api_token")]
     public string RankApiToken { get; set; } = "";
 
+    [JsonPropertyName("no_show_enabled")]
+    public bool NoShowEnabled { get; set; } = true;
+
+    [JsonPropertyName("no_show_api_url")]
+    public string NoShowApiUrl { get; set; } = "";
+
     [JsonPropertyName("demo_enabled")]
     public bool DemoEnabled { get; set; } = true;
 
@@ -223,6 +229,9 @@ public class Brics : BasePlugin
         _rankStatsManager = new RankStatsManager(rankApiClient, Config.RankEnabled);
         Console.WriteLine($"[Brics] [Init] RankStatsManager inicializado: {(Config.RankEnabled ? "ativo" : "inativo")}");
 
+        var noShowReporter = new NoShowReporter(Config.NoShowEnabled, Config.NoShowApiUrl, Config.RankApiToken, Path.Combine(ModuleDirectory, "no_show_failed"));
+        Console.WriteLine($"[Brics] [Init] NoShowReporter inicializado: {(Config.NoShowEnabled ? "ativo" : "inativo")}");
+
         _demoStorageManager = new DemoStorageManager(this, Config);
         Console.WriteLine($"[Brics] [Init] DemoStorageManager inicializado: {(Config.DemoServerStorageEnabled ? "ativo" : "inativo")}");
 
@@ -232,7 +241,7 @@ public class Brics : BasePlugin
         // Match Manager (MIX System)
         if (!string.IsNullOrWhiteSpace(Config.MatchApiUrl))
         {
-            _matchManager = new MatchManager(this, Config.MatchApiUrl, Config.MatchApiToken, Config.MinPlayersReady);
+            _matchManager = new MatchManager(this, Config.MatchApiUrl, Config.MatchApiToken, Config.MinPlayersReady, noShowReporter);
             Console.WriteLine($"[Brics] [Init] ✓ MatchManager inicializado");
             Console.WriteLine($"[Brics] [Init] API MIX: {Config.MatchApiUrl}");
             Console.WriteLine($"[Brics] [Init] Jogadores necessários: {Config.MinPlayersReady}");

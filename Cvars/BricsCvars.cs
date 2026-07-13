@@ -22,6 +22,8 @@ public static class BricsCvars
     public const bool RankEnabled = true;
     public const string RankApiUrl = "https://mixcs2.pt/api/ranks/matches/end";
     public const string RankApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
+    public const bool NoShowEnabled = true;
+    public const string NoShowApiUrl = "https://mixcs2.pt/api/ranks/matches/no-shows";
 
     public const bool DemoEnabled = true;
     public const string DemoPrefix = "brics";
@@ -49,6 +51,8 @@ public static class BricsCvars
             RankEnabled = RankEnabled,
             RankApiUrl = RankApiUrl,
             RankApiToken = RankApiToken,
+            NoShowEnabled = NoShowEnabled,
+            NoShowApiUrl = NoShowApiUrl,
             DemoEnabled = DemoEnabled,
             DemoPrefix = DemoPrefix,
             DemoApiUrl = DemoApiUrl,

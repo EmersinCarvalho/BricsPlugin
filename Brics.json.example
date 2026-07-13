@@ -18,6 +18,8 @@
   "rank_enabled": true,
   "rank_api_url": "https://mixcs2.pt/api/ranks/matches/end",
   "rank_api_token": "B11380924DBDCFE2DDFAA74C837A4740",
+  "no_show_enabled": true,
+  "no_show_api_url": "https://mixcs2.pt/api/ranks/matches/no-shows",
 
   // Configuracoes de gravacao, envio e armazenamento local de demos.
   "demo_enabled": true,
@@ -32,4 +34,3 @@
   // Versao da configuracao do CounterStrikeSharp.
   "ConfigVersion": 1
 }
-
