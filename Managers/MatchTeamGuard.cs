@@ -19,10 +19,7 @@ public static class MatchTeamGuard
             if (player == null || !player.IsValid)
                 continue;
 
-            // Bots e jogadores externos sao removidos antes da faca. Nao tente
-            // destruir controladores durante as chamadas repetidas de Enforce:
-            // o kick e assincrono no Engine2 e a entidade ainda pode aparecer
-            // em Utilities.GetPlayers() na chamada seguinte.
+            // Ignora o espectador GOTV e qualquer controlador nao humano.
             if (player.IsBot)
                 continue;
 

@@ -16,8 +16,6 @@ public interface IWarmupManager
     void SetMatchManager(IMatchManager matchManager);
     HookResult OnItemPurchase(EventItemPurchase @event, GameEventInfo info);
     HookResult OnPlayerSpawn(EventPlayerSpawn @event);
-    void OnHumanPlayerConnected();
-    void OnHumanPlayerDisconnected();
     void ResetState();
 }
 
@@ -113,10 +111,10 @@ public class WarmupManager : IWarmupManager
                 Server.ExecuteCommand("mp_death_drop_c4 0");               // Nao solta C4 ao morrer
                 Server.ExecuteCommand("mp_defuser_allocation 0");           // Sem kit de defuse automático
                 
-                // Bots para preencher o aquecimento — saem conforme jogadores entram
-                Server.ExecuteCommand("bot_chatter off");                  // Desliga chat de bots
-                Server.ExecuteCommand("bot_join_after_player 1");          // Bots entram após jogadores (preenche slots)
-                Server.ExecuteCommand("bot_quota_mode fill");              // Mantém total = quota
+                // Mantem bots de jogo desativados. O espectador GOTV nao e afetado.
+                Server.ExecuteCommand("bot_quota_mode normal");
+                Server.ExecuteCommand("bot_join_after_player 0");
+                Server.ExecuteCommand("bot_quota 0");
                 Server.ExecuteCommand("mp_autoteambalance 0");             // Desativa balanceamento automático
                 Server.ExecuteCommand("mp_limitteams 0");                  // Remove limite de diferença entre times
                 Server.ExecuteCommand("mp_autokick 0");                    // Não kicka por inatividade
@@ -127,8 +125,6 @@ public class WarmupManager : IWarmupManager
                     Server.ExecuteCommand("mp_restartgame 1");
                     Console.WriteLine("[Brics] [Warmup] Round reiniciado para aplicar configurações");
                     
-                    // Define quota de bots após o restart (preenche slots vazios até 10)
-                    _plugin.AddTimer(1.5f, () => UpdateBotQuota());
                 });
 
                 // Aguarda 2 segundos para mostrar mensagem (após restart)
@@ -198,12 +194,6 @@ public class WarmupManager : IWarmupManager
         {
             try
             {
-                // Finaliza o warmup — remove todos os bots
-                Server.ExecuteCommand("bot_quota_mode normal");
-                Server.ExecuteCommand("bot_join_after_player 0");
-                Server.ExecuteCommand("bot_quota 0");
-                Server.ExecuteCommand("bot_kick");
-                Server.ExecuteCommand("bot_kick all");
                 Server.ExecuteCommand("mp_warmup_pausetimer 0");
                 Server.ExecuteCommand("mp_warmup_end");
                 
@@ -255,41 +245,6 @@ public class WarmupManager : IWarmupManager
             _reminderTimer = null;
         }
         Console.WriteLine("[Brics] [Warmup] Estado resetado");
-    }
-
-    private const int MaxBotsWarmup = 5;
-
-    /// <summary>
-    /// Calcula e aplica a quota de bots: MaxBots - jogadores humanos reais
-    /// </summary>
-    private void UpdateBotQuota()
-    {
-        if (!_isWarmupActive) return;
-
-        var humanCount = Utilities.GetPlayers()
-            .Count(p => p != null && p.IsValid && !p.IsBot);
-
-        var quota = Math.Max(0, MaxBotsWarmup - humanCount);
-        Server.ExecuteCommand($"bot_quota {quota}");
-        Console.WriteLine($"[Brics] [Warmup] Bots: quota={quota} (humanos={humanCount})");
-    }
-
-    /// <summary>
-    /// Chamado quando um jogador humano entra — reduz um bot
-    /// </summary>
-    public void OnHumanPlayerConnected()
-    {
-        if (!_isWarmupActive) return;
-        _plugin.AddTimer(2.0f, () => UpdateBotQuota());
-    }
-
-    /// <summary>
-    /// Chamado quando um jogador humano sai — adiciona um bot de volta
-    /// </summary>
-    public void OnHumanPlayerDisconnected()
-    {
-        if (!_isWarmupActive) return;
-        _plugin.AddTimer(1.0f, () => UpdateBotQuota());
     }
 
     // Utilitários bloqueados durante o aquecimento

@@ -67,9 +67,6 @@ public class KnifeRoundManager : IKnifeRoundManager
 
         ApplyKnifeSettings();
 
-        // Remove bots
-        DisableAndKickBots();
-
         // Força os times corretos
         EnforceTeams();
         AddFlowTimer(0.5f, generation, EnforceTeams);
@@ -78,14 +75,9 @@ public class KnifeRoundManager : IKnifeRoundManager
         // Reinicia o jogo após pequeno delay para aplicar configurações
         AddFlowTimer(2.0f, generation, () =>
         {
-            // Remove bots novamente após delay (garantia)
-            DisableAndKickBots();
             EnforceTeams();
             ApplyKnifeSettings();
             Server.ExecuteCommand("mp_restartgame 3");
-            AddFlowTimer(0.2f, generation, DisableAndKickBots);
-            AddFlowTimer(1.5f, generation, DisableAndKickBots);
-            AddFlowTimer(3.2f, generation, DisableAndKickBots);
             AddFlowTimer(0.2f, generation, ApplyKnifeSettings);
             AddFlowTimer(3.2f, generation, ApplyKnifeSettings);
             AddFlowTimer(0.2f, generation, EnforceTeams);
@@ -94,8 +86,6 @@ public class KnifeRoundManager : IKnifeRoundManager
 
             AddFlowTimer(3.5f, generation, () =>
             {
-                // Remove bots uma última vez após restart
-                DisableAndKickBots();
                 ApplyKnifeSettings();
                 EnforceTeams();
 
@@ -339,35 +329,4 @@ public class KnifeRoundManager : IKnifeRoundManager
             : _matchConfig.Team2.Players.ContainsKey(steamId);
     }
 
-    private void DisableAndKickBots()
-    {
-        Server.ExecuteCommand("bot_quota_mode normal");
-        Server.ExecuteCommand("bot_join_after_player 0");
-        Server.ExecuteCommand("bot_quota 0");
-        Server.ExecuteCommand("bot_kick");
-        Server.ExecuteCommand("bot_kick all");
-        KickAllBots();
-    }
-
-    /// <summary>
-    /// Remove todos os bots do servidor via API do CS#
-    /// </summary>
-    private void KickAllBots()
-    {
-        var bots = Utilities.GetPlayers()
-            .Where(p => p != null && p.IsValid && p.IsBot)
-            .ToList();
-
-        foreach (var bot in bots)
-        {
-            try
-            {
-                Server.ExecuteCommand($"kickid {bot.UserId}");
-                Console.WriteLine($"[Brics] [Knife] Bot removido: {bot.PlayerName}");
-            }
-            catch { }
-        }
-
-        Console.WriteLine($"[Brics] [Knife] {bots.Count} bot(s) removido(s)");
-    }
 }

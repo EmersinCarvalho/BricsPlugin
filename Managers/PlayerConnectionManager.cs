@@ -8,18 +8,15 @@ public class PlayerConnectionManager
     private readonly BasePlugin _plugin;
     private readonly IWelcomeManager? _welcomeManager;
     private readonly ICargoManager? _cargoManager;
-    private readonly IWarmupManager? _warmupManager;
 
     public PlayerConnectionManager(
         BasePlugin plugin,
         IWelcomeManager? welcomeManager,
-        ICargoManager? cargoManager,
-        IWarmupManager? warmupManager)
+        ICargoManager? cargoManager)
     {
         _plugin = plugin;
         _welcomeManager = welcomeManager;
         _cargoManager = cargoManager;
-        _warmupManager = warmupManager;
     }
 
     public void OnClientConnected(int playerSlot)
@@ -30,7 +27,6 @@ public class PlayerConnectionManager
 
         Console.WriteLine($"[Brics] Jogador conectado: {player.PlayerName}");
 
-        _warmupManager?.OnHumanPlayerConnected();
         _plugin.AddTimer(2.0f, () => _welcomeManager?.SendWelcomeMessage(player));
 
         if (_cargoManager == null)
@@ -67,6 +63,5 @@ public class PlayerConnectionManager
             return;
 
         Console.WriteLine($"[Brics] Jogador desconectado: {player.PlayerName}");
-        _warmupManager?.OnHumanPlayerDisconnected();
     }
 }

@@ -132,7 +132,7 @@ public class Brics : BasePlugin
         // Inicializa os Managers
         InitializeManagers();
         _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager);
-        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager);
+        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager);
         _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager);
 
         // Inicializa os Commands
@@ -352,7 +352,7 @@ public class Brics : BasePlugin
         RegisterListener<Listeners.OnClientConnected>(OnClientConnected);
         Console.WriteLine("[Brics] [Init] ✓ OnClientConnected registrado");
 
-        // Listener de desconexão (para repor bots no warmup)
+        // Listener de desconexão
         RegisterListener<Listeners.OnClientDisconnect>(OnClientDisconnect);
         Console.WriteLine("[Brics] [Init] ✓ OnClientDisconnect registrado");
 
