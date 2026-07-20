@@ -115,11 +115,9 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         return true;
     }
 
-    private static void StartWaitingWarmup()
+    private void StartWaitingWarmup()
     {
-        Server.ExecuteCommand("bot_quota_mode normal");
-        Server.ExecuteCommand("bot_join_after_player 0");
-        Server.ExecuteCommand("bot_quota 0");
+        SourceTvManager.ConfigureBotFreeMode(_plugin, "BeforeKnife");
         Server.ExecuteCommand("mp_ignore_round_win_conditions 1");
         Server.ExecuteCommand("mp_warmuptime 999999");
         Server.ExecuteCommand("mp_warmup_pausetimer 1");

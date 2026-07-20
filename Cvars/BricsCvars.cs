@@ -27,12 +27,8 @@ public static class BricsCvars
 
     public const bool DemoEnabled = true;
     public const string DemoPrefix = "brics";
-    public const string DemoApiUrl = "https://seudominio.com/api/demos";
-    public const string DemoApiToken = "TOKEN_SECRETO";
     public const bool DemoAutoRecord = true;
-    public const bool DemoServerStorageEnabled = true;
-    public const string DemoServerStorageFolder = "demos";
-    public const int DemoServerStorageMaxFiles = 7;
+    public const string DemoFolder = "brics/demos";
 
     public static BricsConfig CreateConfig()
     {
@@ -55,12 +51,8 @@ public static class BricsCvars
             NoShowApiUrl = NoShowApiUrl,
             DemoEnabled = DemoEnabled,
             DemoPrefix = DemoPrefix,
-            DemoApiUrl = DemoApiUrl,
-            DemoApiToken = DemoApiToken,
             DemoAutoRecord = DemoAutoRecord,
-            DemoServerStorageEnabled = DemoServerStorageEnabled,
-            DemoServerStorageFolder = DemoServerStorageFolder,
-            DemoServerStorageMaxFiles = DemoServerStorageMaxFiles
+            DemoFolder = DemoFolder
         };
     }
 }

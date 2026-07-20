@@ -21,15 +21,11 @@
   "no_show_enabled": true,
   "no_show_api_url": "https://mixcs2.pt/api/ranks/matches/no-shows",
 
-  // Configuracoes de gravacao, envio e armazenamento local de demos.
+  // Gravacao local de demos. Nao ha upload nem exclusao automatica.
   "demo_enabled": true,
   "demo_prefix": "brics",
-  "demo_api_url": "https://seudominio.com/api/demos",
-  "demo_api_token": "TOKEN_SECRETO",
   "demo_auto_record": true,
-  "demo_server_storage_enabled": true,
-  "demo_server_storage_folder": "demos",
-  "demo_server_storage_max_files": 7,
+  "demo_folder": "brics/demos",
 
   // Versao da configuracao do CounterStrikeSharp.
   "ConfigVersion": 1

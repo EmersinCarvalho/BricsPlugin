@@ -66,23 +66,11 @@ public class BricsConfig : BasePluginConfig
     [JsonPropertyName("demo_prefix")]
     public string DemoPrefix { get; set; } = "brics";
 
-    [JsonPropertyName("demo_api_url")]
-    public string DemoApiUrl { get; set; } = "";
-
-    [JsonPropertyName("demo_api_token")]
-    public string DemoApiToken { get; set; } = "";
-
     [JsonPropertyName("demo_auto_record")]
     public bool DemoAutoRecord { get; set; } = true;
 
-    [JsonPropertyName("demo_server_storage_enabled")]
-    public bool DemoServerStorageEnabled { get; set; } = true;
-
-    [JsonPropertyName("demo_server_storage_folder")]
-    public string DemoServerStorageFolder { get; set; } = "demos";
-
-    [JsonPropertyName("demo_server_storage_max_files")]
-    public int DemoServerStorageMaxFiles { get; set; } = 7;
+    [JsonPropertyName("demo_folder")]
+    public string DemoFolder { get; set; } = "brics/demos";
 }
 
 /// <summary>
@@ -111,7 +99,6 @@ public class Brics : BasePlugin
     private IPlayerDisciplineManager? _playerDisciplineManager;
     private IRankStatsManager? _rankStatsManager;
     private IDemoManager? _demoManager;
-    private IDemoStorageManager? _demoStorageManager;
     private MatchMapFlowManager? _matchMapFlowManager;
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
@@ -176,9 +163,7 @@ public class Brics : BasePlugin
 
         Console.WriteLine($"[Brics] Sistema Demo: {(Config.DemoEnabled ? "ATIVO" : "INATIVO")}");
         Console.WriteLine($"[Brics] Demo auto record: {(Config.DemoAutoRecord ? "ATIVO" : "INATIVO")}");
-        Console.WriteLine($"[Brics] Demo storage local: {(Config.DemoServerStorageEnabled ? "ATIVO" : "INATIVO")} (max {Config.DemoServerStorageMaxFiles})");
-        if (!string.IsNullOrWhiteSpace(Config.DemoApiUrl))
-            Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
+        Console.WriteLine($"[Brics] Pasta local das demos: counterstrikesharp/data/{Config.DemoFolder}");
 
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
@@ -232,10 +217,7 @@ public class Brics : BasePlugin
         var noShowReporter = new NoShowReporter(Config.NoShowEnabled, Config.NoShowApiUrl, Config.RankApiToken, Path.Combine(ModuleDirectory, "no_show_failed"));
         Console.WriteLine($"[Brics] [Init] NoShowReporter inicializado: {(Config.NoShowEnabled ? "ativo" : "inativo")}");
 
-        _demoStorageManager = new DemoStorageManager(this, Config);
-        Console.WriteLine($"[Brics] [Init] DemoStorageManager inicializado: {(Config.DemoServerStorageEnabled ? "ativo" : "inativo")}");
-
-        _demoManager = new DemoManager(this, Config, _demoStorageManager);
+        _demoManager = new DemoManager(this, Config);
         Console.WriteLine($"[Brics] [Init] DemoManager inicializado: {(Config.DemoEnabled ? "ativo" : "inativo")}");
 
         // Match Manager (MIX System)
@@ -370,6 +352,8 @@ public class Brics : BasePlugin
         // Listener de mapa (para knife round após changelevel)
         RegisterListener<Listeners.OnMapStart>(OnMapStart);
         Console.WriteLine("[Brics] [Init] ✓ OnMapStart registrado");
+        RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
+        Console.WriteLine("[Brics] [Init] ✓ OnMapEnd registrado");
 
         // Eventos de round e time (para knife round)
         RegisterEventHandler<EventRoundEnd>(OnRoundEnd);
@@ -463,6 +447,11 @@ public class Brics : BasePlugin
         _matchMapFlowManager?.OnMapStart(mapName);
     }
 
+    private void OnMapEnd()
+    {
+        _demoManager?.StopDemo("fim ou troca de mapa");
+    }
+
     public void StartDemoRecording(string? matchId = null, string? mapName = null)
     {
         _demoManager?.StartDemo(matchId, mapName ?? _currentMapName);
@@ -487,9 +476,9 @@ public class Brics : BasePlugin
             return;
         }
 
-        if (_demoManager.IsRecording)
+        if (_demoManager.IsRecording || _demoManager.IsStarting)
         {
-            RespondToDemoCommand(player, commandInfo, $"Ja esta gravando: {_demoManager.CurrentDemoName}");
+            RespondToDemoCommand(player, commandInfo, $"Ja esta gravando ou preparando: {_demoManager.CurrentDemoName}");
             return;
         }
 
@@ -510,14 +499,14 @@ public class Brics : BasePlugin
             return;
         }
 
-        if (_demoManager == null || !_demoManager.IsRecording)
+        if (_demoManager == null || (!_demoManager.IsRecording && !_demoManager.IsStarting))
         {
             RespondToDemoCommand(player, commandInfo, "Nenhuma demo esta em gravacao.");
             return;
         }
 
         var demoName = _demoManager.CurrentDemoName;
-        _demoManager.StopDemo();
+        _demoManager.StopDemo("comando administrativo");
         RespondToDemoCommand(player, commandInfo, $"Gravacao parada: {demoName}");
     }
 
@@ -531,6 +520,8 @@ public class Brics : BasePlugin
 
         if (_demoManager?.IsRecording == true)
             RespondToDemoCommand(player, commandInfo, $"Gravando: {_demoManager.CurrentDemoName}");
+        else if (_demoManager?.IsStarting == true)
+            RespondToDemoCommand(player, commandInfo, $"Aguardando SourceTV: {_demoManager.CurrentDemoName}");
         else
             RespondToDemoCommand(player, commandInfo, "Nao esta gravando demo.");
     }
@@ -627,6 +618,7 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Descarregando plugin...");
         Console.WriteLine("[Brics] ========================================");
+        _demoManager?.StopDemo("plugin descarregado");
         Console.WriteLine("[Brics] Plugin descarregado com sucesso!");
     }
 }

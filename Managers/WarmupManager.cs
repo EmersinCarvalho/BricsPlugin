@@ -111,10 +111,9 @@ public class WarmupManager : IWarmupManager
                 Server.ExecuteCommand("mp_death_drop_c4 0");               // Nao solta C4 ao morrer
                 Server.ExecuteCommand("mp_defuser_allocation 0");           // Sem kit de defuse automático
                 
-                // Mantem bots de jogo desativados. O espectador GOTV nao e afetado.
-                Server.ExecuteCommand("bot_quota_mode normal");
-                Server.ExecuteCommand("bot_join_after_player 0");
-                Server.ExecuteCommand("bot_quota 0");
+                // Remove apenas bots comuns. bot_quota 0 tambem expulsava o SourceTV
+                // neste servidor e produzia demos sem ticks.
+                SourceTvManager.ConfigureBotFreeMode(_plugin, "Warmup");
                 Server.ExecuteCommand("mp_autoteambalance 0");             // Desativa balanceamento automático
                 Server.ExecuteCommand("mp_limitteams 0");                  // Remove limite de diferença entre times
                 Server.ExecuteCommand("mp_autokick 0");                    // Não kicka por inatividade

@@ -50,7 +50,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
 
     public void StopLive()
     {
-        _demoManager?.StopDemo();
+        _demoManager?.StopDemo("live finalizado");
         _isLive = false;
         _matchConfig = null;
         _generation++;

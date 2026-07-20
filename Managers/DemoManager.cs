@@ -1,33 +1,32 @@
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 
 namespace Brics.Managers;
 
+/// <summary>
+/// Gravador local de demos SourceTV. Nao envia, copia ou remove arquivos.
+/// </summary>
 public class DemoManager : IDemoManager
 {
+    private const int MaxSourceTvAttempts = 20;
+    private const float SourceTvRetrySeconds = 0.25f;
+
     private readonly BasePlugin _plugin;
     private readonly BricsConfig _config;
-    private readonly IDemoStorageManager? _demoStorageManager;
-    private readonly HttpClient _httpClient;
     private string? _currentMatchId;
     private string? _currentMapName;
+    private string? _currentRelativePath;
+    private int _startGeneration;
 
+    public bool IsStarting { get; private set; }
     public bool IsRecording { get; private set; }
     public string? CurrentDemoName { get; private set; }
 
-    public DemoManager(BasePlugin plugin, BricsConfig config, IDemoStorageManager? demoStorageManager = null)
+    public DemoManager(BasePlugin plugin, BricsConfig config)
     {
         _plugin = plugin;
         _config = config;
-        _demoStorageManager = demoStorageManager;
-        _httpClient = new HttpClient();
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("BricsPlugin/2.4.0");
-        _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
     public void StartDemo(string? matchId = null, string? mapName = null)
@@ -38,65 +37,134 @@ public class DemoManager : IDemoManager
             return;
         }
 
-        if (IsRecording)
+        if (IsRecording || IsStarting)
         {
-            Console.WriteLine($"[Brics] [Demo] Ja existe uma demo em gravacao: {CurrentDemoName}");
+            Console.WriteLine($"[Brics] [Demo] Solicitacao ignorada: ja esta gravando ou preparando {CurrentDemoName}");
             return;
         }
 
         try
         {
+            var paths = ResolveDemoPaths();
+            Directory.CreateDirectory(paths.AbsoluteDirectory);
+
             _currentMatchId = string.IsNullOrWhiteSpace(matchId) ? null : matchId;
-            _currentMapName = string.IsNullOrWhiteSpace(mapName) ? "unknown" : mapName;
+            _currentMapName = string.IsNullOrWhiteSpace(mapName) ? Server.MapName : mapName;
             CurrentDemoName = BuildDemoName(_currentMatchId, _currentMapName);
+            _currentRelativePath = $"{paths.RelativeDirectory}/{CurrentDemoName}";
 
-            Server.ExecuteCommand("tv_enable 1");
-            Server.ExecuteCommand($"tv_record {CurrentDemoName}");
-
-            IsRecording = true;
-            Console.WriteLine($"[Brics] [Demo] Gravacao iniciada: {CurrentDemoName}");
+            IsStarting = true;
+            var generation = ++_startGeneration;
+            TryStartWhenSourceTvIsReady(generation, attempt: 0);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Brics] [Demo] Erro ao iniciar gravacao: {ex.Message}");
-            CurrentDemoName = null;
-            _currentMatchId = null;
-            _currentMapName = null;
-            IsRecording = false;
+            Console.WriteLine($"[Brics] [Demo] Falha ao preparar gravacao local: {ex.Message}");
+            ClearState();
         }
     }
 
-    public void StopDemo()
+    public void StopDemo(string reason = "solicitacao")
     {
+        ++_startGeneration;
+
+        if (IsStarting && !IsRecording)
+        {
+            Console.WriteLine($"[Brics] [Demo] Inicio pendente cancelado | motivo={reason}");
+            ClearState();
+            return;
+        }
+
         if (!IsRecording)
             return;
 
         var demoName = CurrentDemoName;
-        var matchId = _currentMatchId;
-        var mapName = _currentMapName;
 
         try
         {
             Server.ExecuteCommand("tv_stoprecord");
-            Console.WriteLine($"[Brics] [Demo] Gravacao parada: {demoName}");
+            Console.WriteLine($"[Brics] [Demo] Comando de parada enviado: {demoName} | motivo={reason}");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Brics] [Demo] Erro ao parar gravacao: {ex.Message}");
+            Console.WriteLine($"[Brics] [Demo] Falha ao enviar comando de parada para {demoName}: {ex.Message}");
         }
         finally
         {
-            IsRecording = false;
-            CurrentDemoName = null;
-            _currentMatchId = null;
-            _currentMapName = null;
+            ClearState();
+        }
+    }
+
+    private void TryStartWhenSourceTvIsReady(int generation, int attempt)
+    {
+        if (!IsStarting || generation != _startGeneration)
+            return;
+
+        if (SourceTvManager.IsConnected())
+        {
+            try
+            {
+                Server.ExecuteCommand($"tv_record \"{_currentRelativePath}\"");
+                IsStarting = false;
+                IsRecording = true;
+                Console.WriteLine($"[Brics] [Demo] Comando de gravacao enviado: {CurrentDemoName} | caminho={_currentRelativePath}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Brics] [Demo] Falha ao enviar comando de gravacao: {ex.Message}");
+                ClearState();
+            }
+
+            return;
         }
 
-        if (!string.IsNullOrWhiteSpace(demoName) && !string.IsNullOrWhiteSpace(_config.DemoApiUrl))
-            _ = SendDemoToApiAsync(demoName, matchId, mapName);
+        if (attempt == 0)
+        {
+            Console.WriteLine("[Brics] [Demo] SourceTV ausente antes do live; aguardando reinicializacao");
+            SourceTvManager.Restart(_plugin, "DemoStart");
+        }
 
-        if (!string.IsNullOrWhiteSpace(demoName))
-            _plugin.AddTimer(3.0f, () => _demoStorageManager?.StoreDemo(demoName));
+        if (attempt >= MaxSourceTvAttempts)
+        {
+            Console.WriteLine("[Brics] [Demo] Gravacao cancelada: SourceTV nao conectou em 5 segundos");
+            ClearState();
+            return;
+        }
+
+        _plugin.AddTimer(SourceTvRetrySeconds, () =>
+            TryStartWhenSourceTvIsReady(generation, attempt + 1));
+    }
+
+    private (string AbsoluteDirectory, string RelativeDirectory) ResolveDemoPaths()
+    {
+        var configuredFolder = string.IsNullOrWhiteSpace(_config.DemoFolder)
+            ? "brics/demos"
+            : _config.DemoFolder.Trim();
+
+        if (Path.IsPathRooted(configuredFolder) || configuredFolder.Contains(".."))
+            throw new InvalidOperationException("demo_folder deve ser um caminho relativo dentro de counterstrikesharp/data");
+
+        var dataRoot = Path.GetFullPath(Path.Combine(
+            Server.GameDirectory,
+            "csgo",
+            "addons",
+            "counterstrikesharp",
+            "data"));
+
+        var absoluteDirectory = Path.GetFullPath(Path.Combine(dataRoot, configuredFolder));
+        var requiredPrefix = dataRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        if (!absoluteDirectory.StartsWith(requiredPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("demo_folder escapou da pasta counterstrikesharp/data");
+
+        var relativeDirectory = Path.GetRelativePath(
+                Path.Combine(Server.GameDirectory, "csgo"),
+                absoluteDirectory)
+            .Replace('\\', '/')
+            .TrimEnd('/');
+
+        return (absoluteDirectory, relativeDirectory);
     }
 
     private string BuildDemoName(string? matchId, string? mapName)
@@ -105,12 +173,16 @@ public class DemoManager : IDemoManager
         if (string.IsNullOrWhiteSpace(prefix))
             prefix = "brics";
 
-        var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm");
         var safeMap = SanitizeNamePart(mapName ?? "unknown");
         if (string.IsNullOrWhiteSpace(safeMap))
             safeMap = "unknown";
 
-        var parts = new List<string> { prefix, timestamp, safeMap };
+        var parts = new List<string>
+        {
+            prefix,
+            DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"),
+            safeMap
+        };
 
         if (!string.IsNullOrWhiteSpace(matchId))
             parts.Add($"match_{SanitizeNamePart(matchId)}");
@@ -131,55 +203,13 @@ public class DemoManager : IDemoManager
         return sanitized.Trim('_', '-');
     }
 
-    private async Task SendDemoToApiAsync(string demoName, string? matchId, string? mapName)
+    private void ClearState()
     {
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, _config.DemoApiUrl);
-
-            if (!string.IsNullOrWhiteSpace(_config.DemoApiToken))
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.DemoApiToken);
-
-            var payload = new DemoApiPayload
-            {
-                DemoName = demoName,
-                MatchId = matchId ?? string.Empty,
-                Map = mapName ?? string.Empty,
-                Status = "disponivel"
-            };
-
-            var json = JsonSerializer.Serialize(payload);
-            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            var response = await _httpClient.SendAsync(request);
-            var responseBody = await response.Content.ReadAsStringAsync();
-
-            if (response.IsSuccessStatusCode)
-            {
-                Console.WriteLine($"[Brics] [Demo] Dados enviados para API: {demoName}");
-                return;
-            }
-
-            Console.WriteLine($"[Brics] [Demo] Erro HTTP {response.StatusCode} ao enviar demo para API: {responseBody}");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[Brics] [Demo] Erro ao enviar demo para API: {ex.Message}");
-        }
-    }
-
-    private sealed class DemoApiPayload
-    {
-        [JsonPropertyName("demo_name")]
-        public string DemoName { get; set; } = string.Empty;
-
-        [JsonPropertyName("match_id")]
-        public string MatchId { get; set; } = string.Empty;
-
-        [JsonPropertyName("map")]
-        public string Map { get; set; } = string.Empty;
-
-        [JsonPropertyName("status")]
-        public string Status { get; set; } = string.Empty;
+        IsStarting = false;
+        IsRecording = false;
+        CurrentDemoName = null;
+        _currentMatchId = null;
+        _currentMapName = null;
+        _currentRelativePath = null;
     }
 }

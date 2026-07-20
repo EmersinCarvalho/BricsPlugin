@@ -1,315 +1,152 @@
-# DemoDocument
-
-Documentacao do modulo de gravacao de demos CSTV/GOTV do plugin Brics.
+# Gravação local de demos no Brics
 
 ## Objetivo
 
-O `DemoManager` e responsavel por iniciar e parar gravacoes de demos das partidas CS2 usando comandos do servidor via CounterStrikeSharp.
+O Brics é o único responsável pela gravação das demos das partidas MIX. A gravação:
 
-O modulo nao faz renderizacao de highlights. Nesta etapa ele apenas:
+- não começa no mata-mata;
+- não começa pela quantidade de jogadores;
+- não inclui a espera ou o round de faca;
+- começa após a escolha de lado, durante a preparação do live;
+- termina no fim, cancelamento, reset ou unload;
+- é salva diretamente no servidor;
+- não é enviada para API;
+- não é copiada, compactada ou apagada automaticamente.
 
-- inicia a gravacao da demo;
-- para a gravacao no fim da partida;
-- gera um nome seguro para o arquivo;
-- copia a demo para uma pasta local do servidor;
-- mantem no maximo 7 demos locais, removendo a mais antiga;
-- envia os dados da demo para uma API, quando configurada.
+O plugin externo `DemoRecorder` deve permanecer desativado para não disputar os comandos
+`tv_record` e `tv_stoprecord` com o Brics.
 
-## Configuracao
+## Configuração
 
-Adicione ou ajuste as chaves abaixo no arquivo de configuracao do plugin:
+A configuração está embutida em `Cvars/BricsCvars.cs`:
 
-```json
-{
-  "demo_enabled": true,
-  "demo_prefix": "brics",
-  "demo_api_url": "https://seudominio.com/api/demos",
-  "demo_api_token": "TOKEN_SECRETO",
-  "demo_auto_record": true,
-  "demo_server_storage_enabled": true,
-  "demo_server_storage_folder": "demos",
-  "demo_server_storage_max_files": 7
-}
+```csharp
+public const bool DemoEnabled = true;
+public const string DemoPrefix = "brics";
+public const bool DemoAutoRecord = true;
+public const string DemoFolder = "brics/demos";
 ```
 
-### Campos
+- `DemoEnabled`: ativa o gravador local.
+- `DemoPrefix`: prefixo sanitizado usado no nome.
+- `DemoAutoRecord`: integra o gravador ao ciclo live do MIX.
+- `DemoFolder`: caminho relativo dentro de
+  `addons/counterstrikesharp/data/`. Caminhos absolutos e `..` são rejeitados.
 
-- `demo_enabled`: ativa ou desativa o sistema de demos.
-- `demo_prefix`: prefixo usado no nome do arquivo da demo.
-- `demo_api_url`: endpoint que recebera os dados da demo quando a gravacao parar.
-- `demo_api_token`: token enviado no header `Authorization: Bearer TOKEN`.
-- `demo_auto_record`: inicia e para gravacao automaticamente junto com a partida live.
-- `demo_server_storage_enabled`: ativa ou desativa a copia local da demo no servidor.
-- `demo_server_storage_folder`: pasta local onde as demos serao guardadas. Se for caminho relativo, sera criada dentro da pasta do plugin.
-- `demo_server_storage_max_files`: quantidade maxima de demos mantidas localmente. O padrao e `7`.
+Com a configuração padrão, as demos ficam em:
 
-## Nome da Demo
+```text
+game/csgo/addons/counterstrikesharp/data/brics/demos/
+```
 
-O nome e gerado com:
+## Nome dos arquivos
 
-- prefixo configurado;
-- data e hora;
-- mapa;
-- ID da partida, quando existir.
+```text
+brics_yyyy-MM-dd_HH-mm-ss_mapa_match_ID.dem
+```
 
 Exemplo:
 
-```txt
-brics_2026-07-08_14-30_de_mirage_match_123.dem
+```text
+brics_2026-07-20_00-17-12_de_ancient_match_2362.dem
 ```
 
-Por seguranca, o nome e sanitizado:
+Prefixo, mapa e ID são sanitizados para aceitar somente letras ASCII, números, `_` e
+`-`.
 
-- remove espacos;
-- remove caracteres invalidos;
-- permite apenas letras, numeros, `_` e `-`;
-- remove `/`, `\` e `..`.
+## Fluxo automático
 
-## Comandos
+1. `KnifeRoundManager` conclui a escolha do lado.
+2. Ele delega para `MatchRoundLiveManager.StartLive`.
+3. `StartLive` marca o live e chama `DemoManager.StartDemo` antes do restart final.
+4. `DemoManager` cria a pasta e aguarda o controlador SourceTV.
+5. Com o SourceTV conectado, envia um único `tv_record` com o caminho local.
+6. `BeforeMatchRoundLiveManager` configura o competitivo.
+7. `MatchRoundLiveManager` executa o restart final e anuncia o live.
+8. `StopLive` envia `tv_stoprecord` uma única vez.
 
-Os comandos abaixo podem ser usados pelo console do servidor ou por administradores no jogo.
+`MatchRoundLiveManager` não usa `Match_Start`, `Round_Start` ou número de jogadores para
+descobrir o início. Ele recebe diretamente o estado confirmado após a escolha de lado.
 
-```txt
+## Preservação do SourceTV
+
+O log de produção mostrou que `bot_quota 0` expulsava o controlador SourceTV e criava
+demos com `Recording time -0.0` e `0 per tick`.
+
+`SourceTvManager` agora:
+
+- identifica o HLTV por `CCSPlayerController.IsHLTV`;
+- remove seletivamente somente bots comuns;
+- mantém `bot_quota 0`, impedindo que bots de jogo ocupem uma das equipes;
+- habilita `tv_enable_dynamic`;
+- reinicializa o SourceTV depois da limpeza quando `bot_quota 0` o desconectar;
+- informa por log se o SourceTV conectou ou se a recuperação falhou.
+
+O início da demo aguarda até cinco segundos pelo SourceTV. Se ele não conectar, a
+gravação é cancelada com log explícito em vez de criar conscientemente uma demo sem
+ticks.
+
+## Parada
+
+A parada ocorre em:
+
+- `MatchRoundLiveManager.StopLive`, usado por fim e reset;
+- `Listeners.OnMapEnd`, como proteção para troca inesperada de mapa;
+- comando administrativo `css_demostop`;
+- `Brics.Unload`.
+
+O estado torna início e parada idempotentes. Um pedido repetido não envia outro comando.
+
+## Comandos administrativos
+
+```text
 css_demostart [matchId] [map]
 css_demostop
 css_demostatus
 ```
 
-### css_demostart
+São destinados a diagnóstico e recuperação. O fluxo normal usa `DemoAutoRecord`.
 
-Inicia uma gravacao manual.
+`css_demostatus` distingue:
 
-Se `matchId` e `map` nao forem informados, o plugin tenta usar a partida MIX atual e o mapa atual.
+- gravação ativa;
+- preparação aguardando SourceTV;
+- nenhuma gravação.
 
-Exemplo:
+## Logs esperados
 
-```txt
-css_demostart 123 de_mirage
+```text
+[Brics] [SourceTV] SourceTV detectado e preservado em Warmup
+[Brics] [Live] Preparando partida live
+[Brics] [Demo] Comando de gravacao enviado: ... | caminho=...
+[Brics] [Live] Partida iniciada com sucesso
+[Brics] [Demo] Comando de parada enviado: ... | motivo=live finalizado
 ```
 
-### css_demostop
-
-Para a gravacao atual.
-
-Depois de parar:
-
-- se `demo_server_storage_enabled` estiver ativo, o plugin tenta copiar a demo para a pasta local configurada;
-- se `demo_api_url` estiver configurada, o plugin envia os dados para a API.
-
-### css_demostatus
-
-Mostra se existe uma demo sendo gravada e qual e o nome atual.
-
-## Permissao
-
-Jogadores precisam ter cargo admin reconhecido pelo sistema de cargos do Brics.
-
-Atualmente sao aceitos os cargos:
-
-- `3`
-- `4`
-- `6`
-
-O console do servidor tambem pode executar os comandos.
-
-## Fluxo Automatico
-
-Quando `demo_auto_record` estiver `true`, a gravacao e integrada ao fluxo live da partida.
-
-### Inicio da Partida
-
-O ponto automatico de inicio fica em:
-
-```txt
-Managers/MatchRoundLiveManager.cs
-```
-
-Metodo:
-
-```csharp
-StartLive(MatchApiResponse config, bool team1IsCT)
-```
-
-Chamada:
-
-```csharp
-_demoManager?.StartDemo(config.MatchId.ToString(), mapName);
-```
-
-### Fim da Partida
-
-O ponto automatico de parada fica em:
-
-```txt
-Managers/MatchRoundLiveManager.cs
-```
-
-Metodo:
-
-```csharp
-StopLive()
-```
-
-Chamada:
-
-```csharp
-_demoManager?.StopDemo();
-```
-
-O evento de fim da partida chama `StopLive()` em:
-
-```txt
-Managers/GameEventManager.cs
-```
-
-Metodo:
-
-```csharp
-OnMatchEnd()
-```
-
-## API
-
-Quando uma demo e parada e `demo_api_url` esta configurada, o plugin envia um POST JSON.
-
-Payload:
-
-```json
-{
-  "demo_name": "brics_2026-07-08_14-30_de_mirage_match_123.dem",
-  "match_id": "123",
-  "map": "de_mirage",
-  "status": "disponivel"
-}
-```
-
-Header de autenticacao, quando `demo_api_token` estiver configurado:
-
-```txt
-Authorization: Bearer TOKEN
-```
-
-## Armazenamento Local no Servidor
-
-O armazenamento local e feito por um modulo separado:
-
-```txt
-Managers/DemoStorageManager.cs
-```
-
-Esse modulo e responsavel apenas por:
-
-- localizar a demo gerada pelo `tv_record`;
-- copiar a demo para a pasta configurada em `demo_server_storage_folder`;
-- manter no maximo `demo_server_storage_max_files` arquivos `.dem`;
-- apagar a demo mais antiga quando o limite for ultrapassado.
-
-Por padrao, a pasta e:
-
-```txt
-demos
-```
-
-Como o caminho e relativo, ela sera criada dentro da pasta do plugin. Para usar uma pasta absoluta do servidor, configure um caminho completo em `demo_server_storage_folder`.
-
-Exemplo:
-
-```json
-{
-  "demo_server_storage_enabled": true,
-  "demo_server_storage_folder": "demos",
-  "demo_server_storage_max_files": 7
-}
-```
-
-Observacao: o CS2/CSTV ainda e quem cria o arquivo original da demo quando o comando `tv_record` e executado. O `DemoStorageManager` faz uma copia de seguranca para a pasta configurada depois do `tv_stoprecord`.
-
-## Prompt para Criar a Rota Backend
-
-Use o prompt abaixo para orientar um agente a implementar a rota que recebe os dados da demo:
-
-```txt
-Voce e um agente de desenvolvimento backend. Crie uma rota HTTP para receber o registro de demos gravadas pelo plugin Brics de CS2.
-
-Contexto:
-O plugin Brics envia um POST JSON quando uma demo CSTV/GOTV termina de gravar. A rota deve receber os dados, validar o token Bearer, validar o payload e salvar o registro no backend.
-
-Endpoint sugerido:
-POST /api/demos
-
-Autenticacao:
-O plugin envia o token no header:
-
-Authorization: Bearer TOKEN
-
-Requisitos:
-
-1. Criar uma rota POST para receber o JSON:
-
-{
-  "demo_name": "brics_2026-07-08_14-30_de_mirage_match_123.dem",
-  "match_id": "123",
-  "map": "de_mirage",
-  "status": "disponivel"
-}
-
-2. Validar o header Authorization.
-   - Se nao existir, retornar HTTP 401.
-   - Se o token for invalido, retornar HTTP 403.
-
-3. Validar o payload.
-   - demo_name e obrigatorio.
-   - match_id e obrigatorio quando a demo pertence a uma partida.
-   - map e obrigatorio.
-   - status deve aceitar inicialmente "disponivel".
-   - demo_name nao pode conter /, \ ou ...
-   - demo_name deve terminar com .dem.
-
-4. Salvar no banco uma entidade/tabela de demos com campos equivalentes a:
-   - id
-   - demo_name
-   - match_id
-   - map
-   - status
-   - created_at
-   - updated_at
-
-5. Se ja existir uma demo com o mesmo demo_name, atualizar o registro existente em vez de duplicar.
-
-6. Retornar sucesso em JSON:
-
-{
-  "success": true,
-  "demo_name": "brics_2026-07-08_14-30_de_mirage_match_123.dem"
-}
-
-7. Em erro de validacao, retornar HTTP 422 com mensagens claras.
-
-8. Registrar logs para:
-   - demo recebida;
-   - token invalido;
-   - erro de validacao;
-   - erro ao salvar no banco.
-
-Importante:
-Nao implementar upload do arquivo .dem nesta etapa. Esta rota recebe apenas os metadados da demo gerados pelo plugin. O arquivo fisico da demo continua no servidor CS2/CSTV e uma copia local pode ser mantida pelo DemoStorageManager.
-
-Entregue:
-- codigo completo da rota;
-- validacao do token;
-- modelo/DTO de entrada;
-- migracao ou schema da tabela, se o projeto usar banco;
-- exemplo de request curl;
-- exemplo de resposta de sucesso e de erro.
-```
-
-## Arquivos
-
-- `Managers/IDemoManager.cs`: contrato do modulo de demos.
-- `Managers/DemoManager.cs`: implementacao da gravacao, sanitizacao e envio para API.
-- `Managers/IDemoStorageManager.cs`: contrato do modulo de armazenamento local.
-- `Managers/DemoStorageManager.cs`: copia local da demo e retencao de arquivos antigos.
-- `Brics.cs`: configuracao, inicializacao do manager e comandos admin.
-- `Managers/MatchRoundLiveManager.cs`: inicio e parada automatica no fluxo live.
-- `Managers/GameEventManager.cs`: parada da demo quando o fim da partida e detectado.
-- `Brics.json.example`: exemplo de configuracao.
+O log “comando enviado” não é tratado como confirmação do conteúdo do arquivo. A
+validação final deve verificar no console do CS2:
+
+- `Recording time` maior que zero;
+- quantidade por tick maior que zero;
+- arquivo reproduzível.
+
+## Arquivos responsáveis
+
+- `Managers/DemoManager.cs`: estado, nome, caminho e comandos de gravação.
+- `Managers/IDemoManager.cs`: contrato do gravador.
+- `Managers/SourceTvManager.cs`: preservação, detecção e recuperação do SourceTV.
+- `Managers/MatchRoundLiveManager.cs`: início após escolha de lado e parada do live.
+- `Managers/WarmupManager.cs`: modo mata-mata sem expulsar HLTV.
+- `Managers/BeforeKnifeRoundManager.cs`: espera/faca sem expulsar HLTV.
+- `Brics.cs`: construção, comandos administrativos e parada no unload.
+
+## Teste obrigatório no servidor
+
+1. Desativar/remover o plugin externo DemoRecorder.
+2. Reiniciar o servidor em `de_mirage`.
+3. Confirmar que o warmup não mostra `SourceTV kicked by Console`.
+4. Confirmar ausência de `tv_record` no warmup e na faca.
+5. Confirmar um único início depois da escolha de lado.
+6. Jogar ao menos um round live.
+7. Encerrar/cancelar antes do `changelevel`.
+8. Confirmar tempo positivo, dados por tick e reprodução do arquivo.
