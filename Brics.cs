@@ -57,9 +57,6 @@ public class BricsConfig : BasePluginConfig
     [JsonPropertyName("demo_enabled")]
     public bool DemoEnabled { get; set; } = true;
 
-    [JsonPropertyName("demo_prefix")]
-    public string DemoPrefix { get; set; } = "brics";
-
     [JsonPropertyName("demo_api_url")]
     public string DemoApiUrl { get; set; } = "";
 
@@ -441,6 +438,13 @@ public class Brics : BasePlugin
 
     public void StartDemoRecording(string? matchId = null, string? mapName = null)
     {
+        var matchConfig = _matchManager?.GetCurrentMix()?.Configuration;
+        if (string.IsNullOrWhiteSpace(matchId) && matchConfig != null)
+        {
+            _demoManager?.StartDemo(matchConfig);
+            return;
+        }
+
         _demoManager?.StartDemo(matchId, mapName ?? _currentMapName);
     }
 
@@ -469,10 +473,18 @@ public class Brics : BasePlugin
             return;
         }
 
-        var matchId = commandInfo.ArgCount > 1 ? commandInfo.GetArg(1) : _matchManager?.GetCurrentMix()?.MatchId.ToString();
-        var mapName = commandInfo.ArgCount > 2 ? commandInfo.GetArg(2) : _currentMapName;
+        var matchConfig = _matchManager?.GetCurrentMix()?.Configuration;
+        if (commandInfo.ArgCount == 1 && matchConfig != null)
+        {
+            _demoManager.StartDemo(matchConfig);
+        }
+        else
+        {
+            var matchId = commandInfo.ArgCount > 1 ? commandInfo.GetArg(1) : matchConfig?.MatchId.ToString();
+            var mapName = commandInfo.ArgCount > 2 ? commandInfo.GetArg(2) : _currentMapName;
+            _demoManager.StartDemo(matchId, mapName);
+        }
 
-        _demoManager.StartDemo(matchId, mapName);
         RespondToDemoCommand(player, commandInfo, _demoManager.IsRecording
             ? $"Gravacao iniciada: {_demoManager.CurrentDemoName}"
             : "Nao foi possivel iniciar a gravacao. Verifique o console.");

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Brics.Models;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 
@@ -28,7 +29,23 @@ public class DemoManager : IDemoManager
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
+    public void StartDemo(MatchApiResponse matchConfig)
+    {
+        ArgumentNullException.ThrowIfNull(matchConfig);
+
+        StartDemo(
+            matchConfig.MatchId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            matchConfig.MapList.FirstOrDefault(),
+            matchConfig.Team1.Name,
+            matchConfig.Team2.Name);
+    }
+
     public void StartDemo(string? matchId = null, string? mapName = null)
+    {
+        StartDemo(matchId, mapName, null, null);
+    }
+
+    private void StartDemo(string? matchId, string? mapName, string? team1Name, string? team2Name)
     {
         if (!_config.DemoEnabled)
         {
@@ -46,10 +63,10 @@ public class DemoManager : IDemoManager
         {
             _currentMatchId = string.IsNullOrWhiteSpace(matchId) ? null : matchId;
             _currentMapName = string.IsNullOrWhiteSpace(mapName) ? "unknown" : mapName;
-            CurrentDemoName = BuildDemoName(_currentMatchId, _currentMapName);
+            CurrentDemoName = BuildDemoName(_currentMatchId, _currentMapName, team1Name, team2Name);
 
             Server.ExecuteCommand("tv_enable 1");
-            Server.ExecuteCommand($"tv_record {CurrentDemoName}");
+            Server.ExecuteCommand($"tv_record \"{CurrentDemoName}\"");
 
             IsRecording = true;
             Console.WriteLine($"[Brics] [Demo] Gravacao iniciada: {CurrentDemoName}");
@@ -94,23 +111,28 @@ public class DemoManager : IDemoManager
             _ = SendDemoToApiAsync(demoName, matchId, mapName);
     }
 
-    private string BuildDemoName(string? matchId, string? mapName)
+    private static string BuildDemoName(
+        string? matchId,
+        string? mapName,
+        string? team1Name,
+        string? team2Name)
     {
-        var prefix = SanitizeNamePart(_config.DemoPrefix);
-        if (string.IsNullOrWhiteSpace(prefix))
-            prefix = "brics";
+        var safeMatchId = SanitizeNamePart(matchId ?? "unknown");
+        if (string.IsNullOrWhiteSpace(safeMatchId))
+            safeMatchId = "unknown";
 
-        var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm");
         var safeMap = SanitizeNamePart(mapName ?? "unknown");
         if (string.IsNullOrWhiteSpace(safeMap))
             safeMap = "unknown";
 
-        var parts = new List<string> { prefix, timestamp, safeMap };
+        var safeTeam1 = SanitizeNamePart(team1Name ?? string.Empty);
+        var safeTeam2 = SanitizeNamePart(team2Name ?? string.Empty);
 
-        if (!string.IsNullOrWhiteSpace(matchId))
-            parts.Add($"match_{SanitizeNamePart(matchId)}");
+        var teams = !string.IsNullOrWhiteSpace(safeTeam1) && !string.IsNullOrWhiteSpace(safeTeam2)
+            ? $"-{safeTeam1}vs{safeTeam2}"
+            : string.Empty;
 
-        return $"{string.Join("_", parts)}.dem";
+        return $"Id-{safeMatchId}-{safeMap}{teams}.dem";
     }
 
     private static string SanitizeNamePart(string value)
@@ -118,12 +140,14 @@ public class DemoManager : IDemoManager
         if (string.IsNullOrWhiteSpace(value))
             return string.Empty;
 
-        var sanitized = Regex.Replace(value.Trim(), "\\s+", string.Empty);
-        sanitized = sanitized.Replace("/", string.Empty).Replace("\\", string.Empty).Replace("..", string.Empty);
-        sanitized = Regex.Replace(sanitized, "[^A-Za-z0-9_-]", string.Empty);
-        sanitized = Regex.Replace(sanitized, "_+", "_");
-        sanitized = Regex.Replace(sanitized, "-+", "-");
-        return sanitized.Trim('_', '-');
+        var sanitized = Regex.Replace(value.Trim(), "\\s+", " ");
+        sanitized = Regex.Replace(sanitized, "[<>:\"/\\\\|?*;]", string.Empty);
+        sanitized = Regex.Replace(sanitized, "[\\p{Cc}\\p{Cf}]", string.Empty);
+
+        while (sanitized.Contains("..", StringComparison.Ordinal))
+            sanitized = sanitized.Replace("..", ".", StringComparison.Ordinal);
+
+        return sanitized.Trim(' ', '.', '-', '_');
     }
 
     private async Task SendDemoToApiAsync(string demoName, string? matchId, string? mapName)

@@ -41,10 +41,9 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         _team1IsCT = team1IsCT;
         _isLive = true;
         var generation = ++_generation;
-        var mapName = config.MapList.FirstOrDefault();
 
         Console.WriteLine("[Brics] [Live] Preparando partida live");
-        _demoManager?.StartDemo(config.MatchId.ToString(), mapName);
+        _demoManager?.StartDemo(config);
         _beforeLiveManager.PrepareAndStart(config, team1IsCT, () => BeginLive(config, team1IsCT, generation));
     }
 

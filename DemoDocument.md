@@ -19,7 +19,6 @@ Adicione ou ajuste os valores em `Cvars/BricsCvars.cs` e recompile o plugin:
 
 ```csharp
 public const bool DemoEnabled = true;
-public const string DemoPrefix = "brics";
 public const string DemoApiUrl = "https://seudominio.com/api/demos";
 public const string DemoApiToken = "TOKEN_SECRETO";
 public const bool DemoAutoRecord = true;
@@ -28,7 +27,6 @@ public const bool DemoAutoRecord = true;
 ### Campos
 
 - `DemoEnabled`: ativa ou desativa o sistema de demos.
-- `DemoPrefix`: prefixo usado no nome do arquivo da demo.
 - `DemoApiUrl`: endpoint que recebera os dados da demo quando a gravacao parar.
 - `DemoApiToken`: token enviado no header `Authorization: Bearer TOKEN`.
 - `DemoAutoRecord`: inicia e para gravacao automaticamente junto com a partida live.
@@ -37,23 +35,21 @@ public const bool DemoAutoRecord = true;
 
 O nome e gerado com:
 
-- prefixo configurado;
-- data e hora;
-- mapa;
-- ID da partida, quando existir.
+- ID da partida;
+- primeiro mapa da `maplist`;
+- nomes de `team1` e `team2`.
 
 Exemplo:
 
 ```txt
-brics_2026-07-08_14-30_de_mirage_match_123.dem
+Id-121-de_mirage-TIME-☛Lapiz da Silva☚vsTIME-BLACK SPERM.dem
 ```
 
 Por seguranca, o nome e sanitizado:
 
-- remove espacos;
-- remove caracteres invalidos;
-- permite apenas letras, numeros, `_` e `-`;
-- remove `/`, `\` e `..`.
+- preserva espaços e caracteres Unicode dos nomes dos times;
+- remove caracteres inválidos para caminhos e comandos;
+- remove sequências de navegação como `..`.
 
 ## Comandos
 
