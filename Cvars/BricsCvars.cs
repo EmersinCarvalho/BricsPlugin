@@ -29,9 +29,10 @@ public static class BricsCvars
 
     // Gravacao e envio de demos
     public const bool DemoEnabled = true;
-    public const string DemoApiUrl = "https://seudominio.com/api/demos";
-    public const string DemoApiToken = "TOKEN_SECRETO";
+    public const string DemoApiUrl = "";
+    public const string DemoApiToken = "";
     public const bool DemoAutoRecord = true;
+    public const string DemoFolder = "Brics/demos";
 
     public static BricsConfig CreateConfig()
     {
@@ -53,7 +54,8 @@ public static class BricsCvars
             DemoEnabled = DemoEnabled,
             DemoApiUrl = DemoApiUrl,
             DemoApiToken = DemoApiToken,
-            DemoAutoRecord = DemoAutoRecord
+            DemoAutoRecord = DemoAutoRecord,
+            DemoFolder = DemoFolder
         };
     }
 }

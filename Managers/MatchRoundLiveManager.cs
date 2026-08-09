@@ -49,7 +49,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
 
     public void StopLive()
     {
-        _demoManager?.StopDemo();
+        _demoManager?.StopDemo("fim do modo live");
         _isLive = false;
         _matchConfig = null;
         _generation++;

@@ -65,6 +65,9 @@ public class BricsConfig : BasePluginConfig
 
     [JsonPropertyName("demo_auto_record")]
     public bool DemoAutoRecord { get; set; } = true;
+
+    [JsonPropertyName("demo_folder")]
+    public string DemoFolder { get; set; } = "Brics/demos";
 }
 
 /// <summary>
@@ -157,6 +160,7 @@ public class Brics : BasePlugin
 
         Console.WriteLine($"[Brics] Sistema Demo: {(Config.DemoEnabled ? "ATIVO" : "INATIVO")}");
         Console.WriteLine($"[Brics] Demo auto record: {(Config.DemoAutoRecord ? "ATIVO" : "INATIVO")}");
+        Console.WriteLine($"[Brics] Pasta das demos: counterstrikesharp/data/{Config.DemoFolder}");
         if (!string.IsNullOrWhiteSpace(Config.DemoApiUrl))
             Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
 
@@ -342,6 +346,8 @@ public class Brics : BasePlugin
         // Listener de mapa (para knife round após changelevel)
         RegisterListener<Listeners.OnMapStart>(OnMapStart);
         Console.WriteLine("[Brics] [Init] ✓ OnMapStart registrado");
+        RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
+        Console.WriteLine("[Brics] [Init] ✓ OnMapEnd registrado");
 
         // Eventos de round e time (para knife round)
         RegisterEventHandler<EventRoundEnd>(OnRoundEnd);
@@ -436,6 +442,11 @@ public class Brics : BasePlugin
         _matchMapFlowManager?.OnMapStart(mapName);
     }
 
+    private void OnMapEnd()
+    {
+        _demoManager?.StopDemo("fim ou troca de mapa");
+    }
+
     public void StartDemoRecording(string? matchId = null, string? mapName = null)
     {
         var matchConfig = _matchManager?.GetCurrentMix()?.Configuration;
@@ -467,9 +478,9 @@ public class Brics : BasePlugin
             return;
         }
 
-        if (_demoManager.IsRecording)
+        if (_demoManager.IsStarting || _demoManager.IsRecording || _demoManager.IsFinalizing)
         {
-            RespondToDemoCommand(player, commandInfo, $"Ja esta gravando: {_demoManager.CurrentDemoName}");
+            RespondToDemoCommand(player, commandInfo, $"Ja existe uma operacao de demo em andamento: {_demoManager.CurrentDemoName}");
             return;
         }
 
@@ -485,8 +496,10 @@ public class Brics : BasePlugin
             _demoManager.StartDemo(matchId, mapName);
         }
 
-        RespondToDemoCommand(player, commandInfo, _demoManager.IsRecording
-            ? $"Gravacao iniciada: {_demoManager.CurrentDemoName}"
+        RespondToDemoCommand(player, commandInfo, _demoManager.IsStarting
+            ? $"Preparando gravacao: {_demoManager.CurrentDemoName}"
+            : _demoManager.IsRecording
+                ? $"Gravacao confirmada: {_demoManager.CurrentDemoName}"
             : "Nao foi possivel iniciar a gravacao. Verifique o console.");
     }
 
@@ -498,14 +511,14 @@ public class Brics : BasePlugin
             return;
         }
 
-        if (_demoManager == null || !_demoManager.IsRecording)
+        if (_demoManager == null || (!_demoManager.IsStarting && !_demoManager.IsRecording))
         {
             RespondToDemoCommand(player, commandInfo, "Nenhuma demo esta em gravacao.");
             return;
         }
 
         var demoName = _demoManager.CurrentDemoName;
-        _demoManager.StopDemo();
+        _demoManager.StopDemo("comando administrativo");
         RespondToDemoCommand(player, commandInfo, $"Gravacao parada: {demoName}");
     }
 
@@ -517,8 +530,14 @@ public class Brics : BasePlugin
             return;
         }
 
-        if (_demoManager?.IsRecording == true)
-            RespondToDemoCommand(player, commandInfo, $"Gravando: {_demoManager.CurrentDemoName}");
+        if (_demoManager?.IsStarting == true)
+            RespondToDemoCommand(player, commandInfo, $"Preparando: {_demoManager.CurrentDemoName}");
+        else if (_demoManager?.IsRecording == true)
+            RespondToDemoCommand(player, commandInfo, $"Gravando: {_demoManager.CurrentDemoName} | {_demoManager.CurrentDemoPath}");
+        else if (_demoManager?.IsFinalizing == true)
+            RespondToDemoCommand(player, commandInfo, $"Finalizando/upload: {_demoManager.CurrentDemoName}");
+        else if (_demoManager?.IsUploading == true)
+            RespondToDemoCommand(player, commandInfo, "Existe upload de demo em andamento.");
         else
             RespondToDemoCommand(player, commandInfo, "Nao esta gravando demo.");
     }
@@ -615,6 +634,7 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Descarregando plugin...");
         Console.WriteLine("[Brics] ========================================");
+        _demoManager?.StopDemo("plugin descarregado");
         Console.WriteLine("[Brics] Plugin descarregado com sucesso!");
     }
 }
