@@ -10,3 +10,16 @@ c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Release\net8.0\Brics.dll
 c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Release\net8.0\refint\Brics.dll
 c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Release\net8.0\Brics.pdb
 c:\Users\Anjo-PC\Documents\csplugin\brics\obj\Release\net8.0\ref\Brics.dll
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\bin\Release\net8.0\Brics.deps.json
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\bin\Release\net8.0\Brics.dll
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\bin\Release\net8.0\Brics.pdb
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.csproj.AssemblyReference.cache
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.AssemblyInfoInputs.cache
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.AssemblyInfo.cs
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.csproj.CoreCompileInputs.cache
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.sourcelink.json
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.dll
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\refint\Brics.dll
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\Brics.pdb
+C:\Users\EmersonPc\Documents\GitHub\BricsPlugin\obj\Release\net8.0\ref\Brics.dll

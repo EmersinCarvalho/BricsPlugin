@@ -43,7 +43,6 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         var generation = ++_generation;
 
         Console.WriteLine("[Brics] [Live] Preparando partida live");
-        _demoManager?.StartDemo(config);
         _beforeLiveManager.PrepareAndStart(config, team1IsCT, () => BeginLive(config, team1IsCT, generation));
     }
 
@@ -77,6 +76,9 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         if (!_isLive || generation != _generation)
             return;
 
+        // A gravacao automatica comeca somente depois que o round de faca foi
+        // encerrado, o lado foi escolhido e a preparacao do live terminou.
+        _demoManager?.StartDemo(config);
         _rankStatsManager?.StartMatch(config, team1IsCT);
         EnforceTeams();
         Server.ExecuteCommand("mp_restartgame 5");

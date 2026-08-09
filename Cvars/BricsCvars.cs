@@ -19,18 +19,18 @@ public static class BricsCvars
     public const string ApiUrl = "https://mixcs2.pt/api/cargos";
     public const string ApiToken = "";
     public const string MatchApiUrl = "https://mixcs2.pt/sala/partida-id-1";
-    public const string MatchApiToken = "";
+    public const string MatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const int MinPlayersReady = 10;
 
     // Ranks e estatisticas
     public const bool RankEnabled = true;
-    public const string RankApiUrl = "https://seudominio.com/api/ranks/matches/end";
-    public const string RankApiToken = "TOKEN_SECRETO";
+    public const string RankApiUrl = "https://mixcs2.pt/api/ranks/matches/end";
+    public const string RankApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
 
     // Gravacao e envio de demos
     public const bool DemoEnabled = true;
-    public const string DemoApiUrl = "";
-    public const string DemoApiToken = "";
+    public const string DemoApiUrl = "https://mixcs2.pt/api/demos";
+    public const string DemoApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const bool DemoAutoRecord = true;
     public const string DemoFolder = "Brics/demos";
 

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Brics")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6d98ea720a22bb58bcb2e77a17ba2030c6db6943")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b320d8f1a548ddba49e6f06db7f9813e22477ec2")]
 [assembly: System.Reflection.AssemblyProductAttribute("Brics")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Brics")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

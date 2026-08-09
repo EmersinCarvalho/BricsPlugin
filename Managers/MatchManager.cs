@@ -328,7 +328,6 @@ public class MatchManager : IMatchManager
             var config = _currentMix.Configuration;
 
             KickPlayersOutsideMatch(config);
-            KickAllBotsBeforeMapChange();
 
             Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Todos prontos! Iniciando round de faca...");
 
@@ -365,29 +364,6 @@ public class MatchManager : IMatchManager
             player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Voce nao esta nos times desta partida.");
             Server.ExecuteCommand($"kickid {player.UserId}");
             Console.WriteLine($"[Brics] [Mix] Jogador fora dos times removido antes da faca: {playerName} ({steamId})");
-        }
-    }
-
-    private void KickAllBotsBeforeMapChange()
-    {
-        Server.ExecuteCommand("bot_quota_mode normal");
-        Server.ExecuteCommand("bot_join_after_player 0");
-        Server.ExecuteCommand("bot_quota 0");
-        Server.ExecuteCommand("bot_kick");
-        Server.ExecuteCommand("bot_kick all");
-
-        var bots = Utilities.GetPlayers()
-            .Where(player => player != null && player.IsValid && player.IsBot)
-            .ToList();
-
-        foreach (var bot in bots)
-        {
-            try
-            {
-                Server.ExecuteCommand($"kickid {bot.UserId}");
-                Console.WriteLine($"[Brics] [Mix] Bot removido antes da troca de mapa: {bot.PlayerName}");
-            }
-            catch { }
         }
     }
 
