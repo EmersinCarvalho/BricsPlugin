@@ -1,114 +1,63 @@
-# 📦 Instalação do Plugin Brics
+# Instalação do Plugin Brics
 
-## Arquivos Prontos
+## Configuração interna
 
-O arquivo compilado está em: `dist\Brics\`
+Todas as configurações ficam em `Cvars/BricsCvars.cs` e são compiladas junto
+com o plugin. O Brics não cria nem lê um `Brics.json` fora da pasta do plugin.
 
-```
-dist\Brics\
-└── Brics.dll       (Plugin principal)
-```
+Antes de compilar, ajuste as URLs, tokens e opções necessárias:
 
-**Nota:** O arquivo de configuração será criado automaticamente pelo plugin!
-
-## 🚀 Como Instalar no Servidor CS2
-
-1. **Copie apenas a DLL** para o servidor:
-   ```
-   csgo/addons/counterstrikesharp/plugins/Brics/Brics.dll
-   ```
-
-2. **Estrutura final no servidor:**
-   ```
-   csgo/
-   └── addons/
-       └── counterstrikesharp/
-           └── plugins/
-               └── Brics/
-                   └── Brics.dll
-   ```
-
-3. **Recarregue os plugins:**
-   - Reinicie o servidor, OU
-   - Use o comando no console: `css_plugins load Brics`
-   - Ou: `css_plugins reload`
-
-## 📝 Arquivo de Configuração
-
-Na primeira execução, o plugin criará automaticamente:
-```
-csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
+```csharp
+public const bool Enabled = true;
+public const string ApiUrl = "https://mixcs2.pt/api/cargos";
+public const string ApiToken = "";
+public const string MatchApiUrl = "https://mixcs2.pt/sala/partida-id-1";
+public const string MatchApiToken = "";
+public const int MinPlayersReady = 10;
 ```
 
-### Configuração Padrão:
+Compile o projeto:
 
-```json
-{
-  "enabled": false,
-  "mensagem_boas_vindas": "Welcome to server, {NOME}!",
-  "mostrar_no_chat": true,
-  "mostrar_no_centro": true,
-  "cor_mensagem": "Green"
-}
+```powershell
+dotnet build Brics.csproj -c Release
 ```
 
-**Por padrão, o plugin usa mensagem em inglês:** `"Welcome to server, Nome!"`
+Como a configuração faz parte da DLL, qualquer alteração exige uma nova
+compilação e a substituição da DLL instalada.
 
-### Personalizar:
+## Instalação no servidor CS2
 
-Para ativar sua mensagem customizada, edite o arquivo `Brics.json` e defina `enabled` como `true`:
+Copie a DLL compilada para:
 
-```json
-{
-  "enabled": true,
-  "mensagem_boas_vindas": "Welcome to server, {NOME}!\nUse !ws to choose your skins\nVisit brics.pt",
-  "mostrar_no_chat": true,
-  "mostrar_no_centro": true,
-  "cor_mensagem": "Gold"
-}
+```text
+csgo/addons/counterstrikesharp/plugins/Brics/Brics.dll
 ```
 
-**Dica:** Use `\n` para quebrar linhas. Exemplo: `"Linha 1\nLinha 2\nLinha 3"`
+A estrutura final deve ser:
 
-## ✅ Verificar Instalação
-
-No console do servidor, digite:
-```
-css_plugins list
-```
-
-Você deve ver algo como:
-```
-[#X:LOADED]: "Brics" (1.0.0) by Lapiz da Silva
-  Plugin Brics - Sistema de boas-vindas e muito mais
+```text
+csgo/
+└── addons/
+    └── counterstrikesharp/
+        └── plugins/
+            └── Brics/
+                └── Brics.dll
 ```
 
-O console também exibirá:
+Reinicie o servidor ou recarregue o plugin pelo console:
+
+```text
+css_plugins reload Brics
 ```
+
+## Verificação
+
+Use `css_plugins list`. O console do servidor também deve informar:
+
+```text
+[Brics] Configuração interna: Cvars/BricsCvars.cs
 [Brics] Plugin carregado com sucesso!
-[Brics] Arquivo de configuração: csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
-[Brics] Edite o arquivo de configuração e use 'css_brics_reload' para aplicar mudanças
 ```
 
-## 🎮 Comandos Disponíveis
-
-- `css_welcome` - Mostra a mensagem de boas-vindas
-- `css_brics_reload` - Recarrega a configuração
-
-## 📝 Editar Configurações
-
-1. Edite o arquivo:
-   ```
-   csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
-   ```
-
-2. Use no console para aplicar:
-   ```
-   css_brics_reload
-   ```
-
-Não é necessário reiniciar o servidor!
-
----
-
-**BRICS Team** - Mais funcionalidades em breve! 🚀
+O comando `css_brics_reload` apenas explica o processo de alteração; ele não
+recarrega valores em tempo de execução, pois eles estão embutidos na DLL.

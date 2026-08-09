@@ -15,25 +15,23 @@ O modulo nao faz renderizacao de highlights. Nesta etapa ele apenas:
 
 ## Configuracao
 
-Adicione ou ajuste as chaves abaixo no arquivo de configuracao do plugin:
+Adicione ou ajuste os valores em `Cvars/BricsCvars.cs` e recompile o plugin:
 
-```json
-{
-  "demo_enabled": true,
-  "demo_prefix": "brics",
-  "demo_api_url": "https://seudominio.com/api/demos",
-  "demo_api_token": "TOKEN_SECRETO",
-  "demo_auto_record": true
-}
+```csharp
+public const bool DemoEnabled = true;
+public const string DemoPrefix = "brics";
+public const string DemoApiUrl = "https://seudominio.com/api/demos";
+public const string DemoApiToken = "TOKEN_SECRETO";
+public const bool DemoAutoRecord = true;
 ```
 
 ### Campos
 
-- `demo_enabled`: ativa ou desativa o sistema de demos.
-- `demo_prefix`: prefixo usado no nome do arquivo da demo.
-- `demo_api_url`: endpoint que recebera os dados da demo quando a gravacao parar.
-- `demo_api_token`: token enviado no header `Authorization: Bearer TOKEN`.
-- `demo_auto_record`: inicia e para gravacao automaticamente junto com a partida live.
+- `DemoEnabled`: ativa ou desativa o sistema de demos.
+- `DemoPrefix`: prefixo usado no nome do arquivo da demo.
+- `DemoApiUrl`: endpoint que recebera os dados da demo quando a gravacao parar.
+- `DemoApiToken`: token enviado no header `Authorization: Bearer TOKEN`.
+- `DemoAutoRecord`: inicia e para gravacao automaticamente junto com a partida live.
 
 ## Nome da Demo
 
@@ -264,4 +262,4 @@ Entregue:
 - `Brics.cs`: configuracao, inicializacao do manager e comandos admin.
 - `Managers/MatchRoundLiveManager.cs`: inicio e parada automatica no fluxo live.
 - `Managers/GameEventManager.cs`: parada da demo quando o fim da partida e detectado.
-- `Brics.json.example`: exemplo de configuracao.
+- `Cvars/BricsCvars.cs`: configuracao interna do plugin.

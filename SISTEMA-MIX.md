@@ -13,12 +13,10 @@ Configure a partida no site com os 10 jogadores (5 vs 5):
 - **Status**: Marque como "partida atual" ou "ativa"
 
 ### 2. Configuração no Servidor
-Edite o arquivo `Brics.json`:
-```json
-{
-  "match_api_url": "https://brics.pt",
-  "match_api_token": ""
-}
+Edite `Cvars/BricsCvars.cs` e recompile o plugin:
+```csharp
+public const string MatchApiUrl = "https://brics.pt";
+public const string MatchApiToken = "";
 ```
 
 **Importante**: O sistema busca automaticamente a partida atual da API via endpoint `/sala/partida-atual`. Não é necessário configurar ID manualmente!
@@ -194,28 +192,22 @@ GET https://brics.pt/sala/partida-atual
 
 ## 🔧 Configuração do Plugin
 
-### Brics.json
-```json
-{
-  "enabled": true,
-  "mensagem_boas_vindas": "Welcome! Type !mix when ready",
-  "mostrar_no_chat": true,
-  "mostrar_no_centro": true,
-  "cor_mensagem": "Green",
-  "api_url": "https://brics.pt/api/ranks",
-  "api_url": "https://brics.pt/api/ranks",
-  "api_token": "",
-  "match_api_url": "https://brics.pt",
-  "match_api_token": ""
-}
+### Cvars/BricsCvars.cs
+```csharp
+public const bool Enabled = true;
+public const string ApiUrl = "https://brics.pt/api/cargos";
+public const string ApiToken = "";
+public const string MatchApiUrl = "https://brics.pt";
+public const string MatchApiToken = "";
+public const int MinPlayersReady = 10;
 ```
 
 ### Parâmetros
 
-- **api_url**: URL da API de cargos (sistema separado)
-- **api_token**: Token da API de cargos (opcional)
-- **match_api_url**: URL base da API de partidas (obrigatório para MIX)
-- **match_api_token**: Token de autenticação da API de partidas (opcional)
+- **ApiUrl**: URL da API de cargos (sistema separado)
+- **ApiToken**: Token da API de cargos (opcional)
+- **MatchApiUrl**: URL base da API de partidas (obrigatório para MIX)
+- **MatchApiToken**: Token de autenticação da API de partidas (opcional)
 
 **Nota**: O sistema busca automaticamente a partida atual via `/sala/partida-atual`
 
@@ -324,8 +316,8 @@ tail -f csgo/logs/latest.log | grep "Mix"
 # Testar API manualmente
 curl https://brics.pt/sala/partida-id-2168
 
-# Ver configuração atual
-cat csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
+# Ver configuração usada para compilar
+cat Cvars/BricsCvars.cs
 ```
 
 ## 🔄 Workflow do Sistema
@@ -333,8 +325,8 @@ cat csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
 ```
 ANTES DA PARTIDA:
 1. Admin configura partida no site (match_id: 2168)
-2. Admin configura match_id no Brics.json
-3. Plugin carrega (lê match_id)
+2. Admin mantém a URL da API em Cvars/BricsCvars.cs
+3. Plugin consulta a partida atual na API
 4. Sistema MIX fica aguardando
 
 DURANTE O READY:

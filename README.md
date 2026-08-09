@@ -61,45 +61,44 @@ Sistema modular de boas-vindas, cargos VIP, gerenciamento de permissões e **Sis
    css_plugins load Brics
    ```
 
-4. O arquivo de configuração será criado automaticamente em:
-   ```
-   csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json
-   ```
+4. As configurações já estão embutidas na DLL. O plugin não cria nem lê
+   `configs/plugins/Brics/Brics.json`.
 
 ## ⚙️ Configuração
 
-### Configuração Completa:
+### Configuração interna
 
-```json
-{
-  "enabled": true,
-  "mensagem_boas_vindas": "Welcome! Type !mix when ready",
-  "mostrar_no_chat": true,
-  "mostrar_no_centro": true,
-  "cor_mensagem": "Green",
-  "api_url": "https://brics.pt/api/ranks",
-  "api_token": "",
-  "match_api_url": "https://brics.pt",
-  "match_api_token": ""
-}
+Edite `Cvars/BricsCvars.cs` antes de compilar:
+
+```csharp
+public const bool Enabled = true;
+public const string ApiUrl = "https://brics.pt/api/cargos";
+public const string ApiToken = "";
+public const string MatchApiUrl = "https://brics.pt";
+public const string MatchApiToken = "";
+public const int MinPlayersReady = 10;
 ```
+
+Depois execute `dotnet build -c Release`, substitua a DLL no servidor e
+recarregue o plugin. Como os valores fazem parte da DLL, alterações exigem
+recompilação.
 
 ### Parâmetros:
 
 #### Boas-Vindas
-- **enabled**: Habilitar mensagem customizada (true/false)
-- **mensagem_boas_vindas**: Mensagem exibida (use `{NOME}` para nome do jogador)
-- **mostrar_no_chat**: Mostrar no chat (true/false)
-- **mostrar_no_centro**: Mostrar no centro da tela (true/false)
-- **cor_mensagem**: Cor da mensagem (Green, Red, Blue, Gold, etc.)
+- **Enabled**: Habilitar mensagem customizada (`true`/`false`)
+- **MensagemBoasVindas**: Mensagem exibida (use `{NOME}` para nome do jogador)
+- **MostrarNoChat**: Mostrar no chat (`true`/`false`)
+- **MostrarNoCentro**: Mostrar no centro da tela (`true`/`false`)
+- **CorMensagem**: Cor da mensagem (Green, Red, Blue, Gold, etc.)
 
 #### Sistema de Cargos
-- **api_url**: URL da API de cargos (deixe vazio para desativar)
-- **api_token**: Token de autenticação da API de cargos (opcional)
+- **ApiUrl**: URL da API de cargos (deixe vazio para desativar)
+- **ApiToken**: Token de autenticação da API de cargos (opcional)
 
 #### Sistema MIX
-- **match_api_url**: URL da API de partidas (obrigatório para MIX)
-- **match_api_token**: Token de autenticação da API de partidas (opcional)
+- **MatchApiUrl**: URL da API de partidas (obrigatório para MIX)
+- **MatchApiToken**: Token de autenticação da API de partidas (opcional)
 
 **Nota**: O sistema busca automaticamente a partida atual via endpoint `/sala/partida-atual`
 
@@ -123,7 +122,7 @@ Sistema modular de boas-vindas, cargos VIP, gerenciamento de permissões e **Sis
 - `css_cargo [jogador]` - Verifica cargo de um jogador
 - `css_cargos` - Lista todos os jogadores online e seus cargos
 - `css_cargo_update` - Força atualização de todos os cargos da API
-- `css_brics_reload` - Recarrega a configuração do plugin
+- `css_brics_reload` - Mostra como alterar a configuração interna
 
 ### Comandos de Teste (Dev)
 - `css_testvip` - Aplica tag ★VIP para teste

@@ -14,24 +14,20 @@ O módulo de cargos permite gerenciar hierarquias de jogadores através de uma A
 
 ## 🔧 Configuração
 
-### config.json
+### Cvars/BricsCvars.cs
 
-Adicione as seguintes configurações ao seu `config.json`:
+Defina as configurações diretamente no código do plugin:
 
-```json
-{
-  "api_url": "https://seuservidor.com/api/ranks",
-  "api_token": "",
-  "rank_cache_minutes": 5,
-  "rank_enabled": true
-}
+```csharp
+public const string ApiUrl = "https://seuservidor.com/api/ranks";
+public const string ApiToken = "";
+public const bool RankEnabled = true;
 ```
 
 **Parâmetros:**
-- `api_url`: URL completa da API que retorna os cargos
-- `api_token`: Token de autenticação (opcional, deixe vazio se não usar)
-- `rank_cache_minutes`: Tempo em minutos para manter o cache (padrão: 5)
-- `rank_enabled`: Ativa/desativa o sistema de cargos (true/false)
+- `ApiUrl`: URL completa da API que retorna os cargos
+- `ApiToken`: Token de autenticação (opcional, deixe vazio se não usar)
+- `RankEnabled`: Ativa/desativa o sistema de cargos (`true`/`false`)
 
 ### Formato da API
 
@@ -190,7 +186,7 @@ O sistema registra logs detalhados no console do servidor:
 ### Mensagens de Erro Comuns
 
 **"URL da API não configurada!"**
-- Solução: Configure `api_url` no config.json
+- Solução: Configure `ApiUrl` em `Cvars/BricsCvars.cs` e recompile o plugin
 
 **"Erro HTTP: 404"**
 - Solução: Verifique se a URL da API está correta
@@ -239,7 +235,7 @@ Se encontrar problemas:
 - `RankManager.cs` - Gerenciador principal de cargos
 - `RankCommands.cs` - Comandos do sistema
 - `Brics.cs` - Integração com o plugin principal
-- `config.json` - Configurações
+- `Cvars/BricsCvars.cs` - Configurações internas do plugin
 
 ---
 

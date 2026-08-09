@@ -7,17 +7,17 @@ using Brics.Managers;
 namespace Brics.Commands;
 
 /// <summary>
-/// Comandos do sistema (reload, welcome, etc)
+/// Comandos do sistema (configuração, welcome, etc.)
 /// </summary>
 public class SystemCommands
 {
     private readonly IWelcomeManager _welcomeManager;
-    private readonly Action _reloadConfigAction;
+    private readonly Action _showConfigInstructionsAction;
 
-    public SystemCommands(IWelcomeManager welcomeManager, Action reloadConfigAction)
+    public SystemCommands(IWelcomeManager welcomeManager, Action showConfigInstructionsAction)
     {
         _welcomeManager = welcomeManager;
-        _reloadConfigAction = reloadConfigAction;
+        _showConfigInstructionsAction = showConfigInstructionsAction;
     }
 
     /// <summary>
@@ -34,16 +34,15 @@ public class SystemCommands
     }
 
     /// <summary>
-    /// Comando para recarregar a configuração do plugin
+    /// Mostra onde alterar a configuração interna do plugin.
     /// </summary>
-    [ConsoleCommand("css_brics_reload", "Recarrega a configuração do plugin")]
+    [ConsoleCommand("css_brics_reload", "Mostra como alterar a configuração interna do plugin")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_AND_SERVER)]
     public void OnReloadCommand(CCSPlayerController? player, CommandInfo commandInfo)
     {
-        // Executa a ação de reload
-        _reloadConfigAction?.Invoke();
+        _showConfigInstructionsAction();
         
-        string resposta = "Configuração do Brics recarregada!";
+        string resposta = "Configuração interna: altere Cvars/BricsCvars.cs, recompile e recarregue o plugin.";
         
         if (player != null && player.IsValid)
             player.PrintToChat($" {ChatColors.Green}[Brics]{ChatColors.Default} {resposta}");

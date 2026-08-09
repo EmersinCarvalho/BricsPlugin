@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj": {}
+    "C:\\Users\\EmersonPc\\Documents\\GitHub\\BricsPlugin\\Brics.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj": {
+    "C:\\Users\\EmersonPc\\Documents\\GitHub\\BricsPlugin\\Brics.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
+        "projectUniqueName": "C:\\Users\\EmersonPc\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
         "projectName": "Brics",
-        "projectPath": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\Brics.csproj",
-        "packagesPath": "C:\\Users\\Anjo-PC\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Anjo-PC\\Documents\\csplugin\\brics\\obj\\",
+        "projectPath": "C:\\Users\\EmersonPc\\Documents\\GitHub\\BricsPlugin\\Brics.csproj",
+        "packagesPath": "C:\\Users\\EmersonPc\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\EmersonPc\\Documents\\GitHub\\BricsPlugin\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\Anjo-PC\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\EmersonPc\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
@@ -45,7 +45,7 @@
           "dependencies": {
             "CounterStrikeSharp.API": {
               "target": "Package",
-              "version": "[*, )"
+              "version": "[1.0.367, )"
             }
           },
           "imports": [
@@ -64,7 +64,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.403/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Users\\EmersonPc\\AppData\\Local\\Microsoft\\dotnet\\sdk\\8.0.423/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

@@ -3,6 +3,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
 using System.Text.Json.Serialization;
+using Brics.Cvars;
 using Brics.Managers;
 using Brics.Commands;
 using Brics.Models;
@@ -72,7 +73,7 @@ public class BricsConfig : BasePluginConfig
 /// <summary>
 /// Plugin principal Brics - Coordena todos os módulos
 /// </summary>
-public class Brics : BasePlugin, IPluginConfig<BricsConfig>
+public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
     public override string ModuleVersion => "2.4.0";
@@ -104,16 +105,13 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
     private SystemCommands? _systemCommands;
     private ChatCommandRouter? _chatCommandRouter;
 
-    public void OnConfigParsed(BricsConfig config)
-    {
-        Config = config;
-    }
-
     public override void Load(bool hotReload)
     {
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Iniciando plugin Brics v2.4.0 (Sistema MIX)");
         Console.WriteLine("[Brics] ========================================");
+
+        LoadEmbeddedConfig();
 
         // Inicializa os Managers
         InitializeManagers();
@@ -128,13 +126,13 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         RegisterListeners();
 
         // Informações sobre configuração
-        Console.WriteLine("[Brics] Arquivo de configuração: csgo/addons/counterstrikesharp/configs/plugins/Brics/Brics.json");
-        Console.WriteLine("[Brics] Use 'css_brics_reload' para recarregar configurações");
+        Console.WriteLine("[Brics] Configuração interna: Cvars/BricsCvars.cs");
+        Console.WriteLine("[Brics] Altere os valores em BricsCvars.cs e recompile o plugin");
 
         // Informações sobre o sistema de cargos
         if (string.IsNullOrWhiteSpace(Config.ApiUrl))
         {
-            Console.WriteLine("[Brics] ⚠ Sistema de Cargos: Configure 'api_url' no arquivo de configuração");
+            Console.WriteLine("[Brics] ⚠ Sistema de Cargos: Configure 'ApiUrl' em Cvars/BricsCvars.cs");
         }
         else
         {
@@ -157,7 +155,7 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         }
         else
         {
-            Console.WriteLine("[Brics] ⚠ Sistema MIX: Configure 'match_api_url' no arquivo de configuração");
+            Console.WriteLine("[Brics] ⚠ Sistema MIX: Configure 'MatchApiUrl' em Cvars/BricsCvars.cs");
         }
 
         Console.WriteLine($"[Brics] Sistema Demo: {(Config.DemoEnabled ? "ATIVO" : "INATIVO")}");
@@ -168,6 +166,12 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
         Console.WriteLine("[Brics] ========================================");
+    }
+
+    private void LoadEmbeddedConfig()
+    {
+        Config = BricsCvars.CreateConfig();
+        Console.WriteLine("[Brics] Configuração interna carregada");
     }
 
     /// <summary>
@@ -285,7 +289,7 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         Console.WriteLine("[Brics] [Init] ✓ CargoCommands inicializado");
 
         // System Commands
-        _systemCommands = new SystemCommands(_welcomeManager!, ReloadConfiguration);
+        _systemCommands = new SystemCommands(_welcomeManager!, ShowConfigurationInstructions);
         Console.WriteLine("[Brics] [Init] ✓ SystemCommands inicializado");
 
         // Match Commands
@@ -418,12 +422,12 @@ public class Brics : BasePlugin, IPluginConfig<BricsConfig>
         return _gameEventManager?.OnTeamMenuCommand(player) ?? HookResult.Continue;
     }
     /// <summary>
-    /// Recarrega a configuração do plugin
+    /// Mostra como alterar a configuração interna do plugin.
     /// </summary>
-    private void ReloadConfiguration()
+    private void ShowConfigurationInstructions()
     {
-        Console.WriteLine("[Brics] Recarga de configuração solicitada");
-        Console.WriteLine("[Brics] ATENÇÃO: Funcionalidade de recarga será implementada em versão futura");
+        Console.WriteLine("[Brics] A configuração está embutida na DLL.");
+        Console.WriteLine("[Brics] Altere Cvars/BricsCvars.cs, recompile e recarregue o plugin.");
     }
 
     /// <summary>

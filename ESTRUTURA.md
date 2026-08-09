@@ -19,7 +19,7 @@ Brics/
 ├── Commands/               # Módulos de comandos
 │   ├── CargoCommands.cs    # Comandos relacionados a cargos
 │   ├── MapCommands.cs      # Comandos de troca de mapa
-│   └── SystemCommands.cs   # Comandos do sistema (reload, welcome)
+│   └── SystemCommands.cs   # Comandos do sistema (configuração, welcome)
 │
 └── Brics.cs                # Classe principal (coordenador)
 ```
@@ -198,7 +198,7 @@ private void InitializeCommands()
 
 1. **Compatibilidade**: A funcionalidade do plugin permanece a mesma, apenas a estrutura interna mudou.
 
-2. **Configuração**: O arquivo de configuração `Brics.json` continua o mesmo, sem mudanças necessárias.
+2. **Configuração**: Os valores ficam em `Cvars/BricsCvars.cs` e são embutidos na DLL durante a compilação.
 
 3. **Comandos**: Todos os comandos continuam funcionando como antes.
 
@@ -208,7 +208,7 @@ private void InitializeCommands()
 
 Para continuar melhorando o plugin:
 
-1. **Implementar recarga de configuração dinâmica** em `ReloadConfiguration()`
+1. **Opcional:** implementar configuração dinâmica caso volte a existir a necessidade de alterar valores sem recompilar.
 2. **Adicionar logs mais detalhados** para debug
 3. **Criar testes unitários** para cada manager
 4. **Adicionar mais comandos** conforme necessário
