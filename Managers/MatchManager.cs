@@ -327,6 +327,7 @@ public class MatchManager : IMatchManager
         {
             var config = _currentMix.Configuration;
 
+            GameplayBotManager.RemoveAllGameplayBots("inicio da partida");
             KickPlayersOutsideMatch(config);
 
             Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Todos prontos! Iniciando round de faca...");

@@ -439,6 +439,7 @@ public class Brics : BasePlugin
     private void OnMapStart(string mapName)
     {
         _currentMapName = mapName;
+        GameplayBotManager.ConfigureNoGameplayBots("inicio do mapa");
         _matchMapFlowManager?.OnMapStart(mapName);
     }
 

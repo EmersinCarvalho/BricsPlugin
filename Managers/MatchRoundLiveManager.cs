@@ -78,6 +78,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
 
         // A gravacao automatica comeca somente depois que o round de faca foi
         // encerrado, o lado foi escolhido e a preparacao do live terminou.
+        GameplayBotManager.ConfigureNoGameplayBots("inicio do live");
         _demoManager?.StartDemo(config);
         _rankStatsManager?.StartMatch(config, team1IsCT);
         EnforceTeams();

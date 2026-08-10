@@ -66,6 +66,7 @@ public class KnifeRoundManager : IKnifeRoundManager
         Console.WriteLine($"[Brics] [Knife] Iniciando round de faca: {config.Team1.Name} (CT) vs {config.Team2.Name} (T)");
 
         ApplyKnifeSettings();
+        GameplayBotManager.ConfigureNoGameplayBots("inicio da faca");
 
         // Força os times corretos
         EnforceTeams();

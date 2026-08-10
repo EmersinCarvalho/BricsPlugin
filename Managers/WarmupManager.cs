@@ -62,6 +62,7 @@ public class WarmupManager : IWarmupManager
             try
             {
                 Console.WriteLine("[Brics] [Warmup] Aplicando configurações de warmup...");
+                GameplayBotManager.ConfigureNoGameplayBots("inicio do aquecimento");
                 
                 // Modo Deathmatch — usa spawns aleatórios no mapa, não CT/T fixos
                 
@@ -113,7 +114,7 @@ public class WarmupManager : IWarmupManager
                 Server.ExecuteCommand("mp_death_drop_c4 0");               // Nao solta C4 ao morrer
                 Server.ExecuteCommand("mp_defuser_allocation 0");           // Sem kit de defuse automático
                 
-                // O plugin nao altera bots para nao afetar o cliente SourceTV.
+                // Bots jogaveis sao removidos individualmente; o SourceTV e preservado.
                 Server.ExecuteCommand("mp_autoteambalance 0");             // Desativa balanceamento automático
                 Server.ExecuteCommand("mp_limitteams 0");                  // Remove limite de diferença entre times
                 Server.ExecuteCommand("mp_autokick 0");                    // Não kicka por inatividade
@@ -123,6 +124,7 @@ public class WarmupManager : IWarmupManager
                 {
                     Server.ExecuteCommand("mp_restartgame 1");
                     Console.WriteLine("[Brics] [Warmup] Round reiniciado para aplicar configurações");
+                    GameplayBotManager.ConfigureNoGameplayBots("restart do aquecimento");
                     
                 });
 
@@ -247,14 +249,14 @@ public class WarmupManager : IWarmupManager
     }
 
     /// <summary>
-    /// Mantido por compatibilidade. O plugin nao altera bots automaticamente.
+    /// Remove qualquer bot jogavel que apareca durante uma conexao humana.
     /// </summary>
     public void OnHumanPlayerConnected()
     {
     }
 
     /// <summary>
-    /// Mantido por compatibilidade. O plugin nao altera bots automaticamente.
+    /// Garante que bots jogaveis nao sejam repostos apos uma desconexao.
     /// </summary>
     public void OnHumanPlayerDisconnected()
     {

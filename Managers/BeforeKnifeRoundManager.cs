@@ -35,6 +35,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         _isWaitingForPlayers = true;
         Console.WriteLine("[Brics] [BeforeKnife] Preparando espera por todos os jogadores");
 
+        GameplayBotManager.ConfigureNoGameplayBots("pre-faca");
         EndDeathmatch();
         StartWaitingWarmup();
         MovePlayersToKnifeTeams(config);
@@ -117,6 +118,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
 
     private static void StartWaitingWarmup()
     {
+        GameplayBotManager.RemoveAllGameplayBots("espera da faca");
         Server.ExecuteCommand("mp_ignore_round_win_conditions 1");
         Server.ExecuteCommand("mp_warmuptime 999999");
         Server.ExecuteCommand("mp_warmup_pausetimer 1");
