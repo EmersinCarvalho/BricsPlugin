@@ -12,7 +12,8 @@ public static class MatchResetManager
         IKnifeRoundManager? knifeRoundManager,
         IMatchRoundLiveManager? matchRoundLiveManager,
         string reason,
-        bool announce)
+        bool announce,
+        TimeSpan? demoFinalizationTimeout = null)
     {
         if (announce)
             Server.PrintToChatAll(reason);
@@ -39,12 +40,37 @@ public static class MatchResetManager
             Console.WriteLine($"[Brics] Erro ao remover match_pending.json: {ex.Message}");
         }
 
-        Server.NextFrame(() =>
+        var demoFinalization = demoFinalizationTimeout.HasValue && matchRoundLiveManager != null
+            ? matchRoundLiveManager.WaitForDemoFileFinalizationAsync(demoFinalizationTimeout.Value)
+            : Task.CompletedTask;
+
+        ScheduleMapChange(demoFinalization, demoFinalizationTimeout);
+    }
+
+    private static void ScheduleMapChange(Task demoFinalization, TimeSpan? timeout)
+    {
+        if (demoFinalization.IsCompleted)
         {
-            Server.ExecuteCommand("game_type 1");
-            Server.ExecuteCommand("game_mode 2");
-            Server.ExecuteCommand($"changelevel {WarmupMap}");
-            Console.WriteLine($"[Brics] Reset: voltando para mapa inicial {WarmupMap}");
-        });
+            Server.NextFrame(ChangeToWarmupMap);
+            return;
+        }
+
+        Console.WriteLine(
+            $"[Brics] Reset: aguardando a demo finalizar por ate {timeout?.TotalSeconds:F0}s antes da troca de mapa");
+        _ = ChangeMapAfterDemoFinalizationAsync(demoFinalization);
+    }
+
+    private static async Task ChangeMapAfterDemoFinalizationAsync(Task demoFinalization)
+    {
+        await demoFinalization;
+        Server.NextFrame(ChangeToWarmupMap);
+    }
+
+    private static void ChangeToWarmupMap()
+    {
+        Server.ExecuteCommand("game_type 1");
+        Server.ExecuteCommand("game_mode 2");
+        Server.ExecuteCommand($"changelevel {WarmupMap}");
+        Console.WriteLine($"[Brics] Reset: voltando para mapa inicial {WarmupMap}");
     }
 }

@@ -19,6 +19,7 @@ public class ChatCommandRouter
     private readonly PauseCommands? _pauseCommands;
     private readonly SideChoiceCommands? _sideChoiceCommands;
     private readonly PlayerDisciplineCommands? _playerDisciplineCommands;
+    private readonly RestrictedUtilityCommands? _restrictedUtilityCommands;
     private readonly IChatManager? _chatManager;
 
     public ChatCommandRouter(
@@ -35,6 +36,7 @@ public class ChatCommandRouter
         PauseCommands? pauseCommands,
         SideChoiceCommands? sideChoiceCommands,
         PlayerDisciplineCommands? playerDisciplineCommands,
+        RestrictedUtilityCommands? restrictedUtilityCommands,
         IChatManager? chatManager)
     {
         _skinManager = skinManager;
@@ -50,6 +52,7 @@ public class ChatCommandRouter
         _pauseCommands = pauseCommands;
         _sideChoiceCommands = sideChoiceCommands;
         _playerDisciplineCommands = playerDisciplineCommands;
+        _restrictedUtilityCommands = restrictedUtilityCommands;
         _chatManager = chatManager;
     }
 
@@ -110,6 +113,10 @@ public class ChatCommandRouter
         var disciplineResult = _playerDisciplineCommands?.Process(player, mensagem) ?? HookResult.Continue;
         if (disciplineResult == HookResult.Handled)
             return disciplineResult;
+
+        var restrictedUtilityResult = _restrictedUtilityCommands?.Process(player, mensagem) ?? HookResult.Continue;
+        if (restrictedUtilityResult == HookResult.Handled)
+            return restrictedUtilityResult;
 
         if (_chatManager != null)
             return _chatManager.ProcessChatMessage(player, mensagem, isTeamChat)

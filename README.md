@@ -61,8 +61,8 @@ Sistema modular de boas-vindas, cargos VIP, gerenciamento de permissões e **Sis
    css_plugins load Brics
    ```
 
-4. As configurações já estão embutidas na DLL. O plugin não cria nem lê
-   `configs/plugins/Brics/Brics.json`.
+4. A configuração fica embutida na DLL e é lida de `Cvars/BricsCvars.cs`.
+   O plugin não cria nem lê `Brics.json`.
 
 ## ⚙️ Configuração
 
@@ -72,16 +72,13 @@ Edite `Cvars/BricsCvars.cs` antes de compilar:
 
 ```csharp
 public const bool Enabled = true;
-public const string ApiUrl = "https://brics.pt/api/cargos";
-public const string ApiToken = "";
-public const string MatchApiUrl = "https://brics.pt";
-public const string MatchApiToken = "";
+public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
+public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-1";
 public const int MinPlayersReady = 10;
 ```
 
-Depois execute `dotnet build -c Release`, substitua a DLL no servidor e
-recarregue o plugin. Como os valores fazem parte da DLL, alterações exigem
-recompilação.
+Depois execute `dotnet build -c Release`, substitua a DLL instalada e
+recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 
 ### Parâmetros:
 
@@ -94,7 +91,7 @@ recompilação.
 
 #### Sistema de Cargos
 - **ApiUrl**: URL da API de cargos (deixe vazio para desativar)
-- **ApiToken**: Token de autenticação da API de cargos (opcional)
+- **ApiToken**: Token de autenticação da API de cargos
 
 #### Sistema MIX
 - **MatchApiUrl**: URL da API de partidas (obrigatório para MIX)
@@ -299,7 +296,27 @@ dotnet build
 
 ## 📝 Changelog
 
-### v2.4.0 (Atual)
+### v2.4.5 (Atual)
+- 📤 Upload de demos agora registra início, destino, tamanho, duração e resposta da API
+- ⏱️ Timeout controlado por tentativa, ajustado ao tamanho da demo, com até 3 tentativas
+- 🎬 Ao cancelar, a troca de mapa aguarda a confirmação do arquivo do SourceTV (máximo de 10 segundos)
+- 🔒 `!noclipoff` desativa o noclip e permanece oculto do `!help`
+
+### v2.4.3
+- 📤 `!cancelar` envia as estatísticas parciais antes do reset
+- 🔒 Novos comandos restritos ao cargo máximo: `!noclipon`, `!botaddtr` e `!botaddct`
+- 🙈 Os novos comandos restritos não aparecem no `!help`
+
+### v2.4.2
+- ⚙️ Configuração lida exclusivamente de `Cvars/BricsCvars.cs`
+- 🌐 URLs atualizadas para `https://api.mixcs2.pt`
+
+### v2.4.1
+- ⚙️ Configuração externa em `configs/plugins/Brics/Brics.json`
+- 🔄 `css_brics_reload` agora relê o JSON e reinicia o plugin
+- 🔎 Log informa os caminhos exatos da DLL e da configuração carregadas
+
+### v2.4.0
 - 🔒 **NOVO**: Sistema de Bloqueio de Conexão
 - ✅ Jogadores sem cargo são automaticamente desconectados
 - ✅ Mensagem explicativa sobre necessidade de registro no site BRICS

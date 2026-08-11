@@ -2,7 +2,6 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
-using System.Text.Json.Serialization;
 using Brics.Cvars;
 using Brics.Managers;
 using Brics.Commands;
@@ -13,61 +12,43 @@ namespace Brics;
 /// <summary>
 /// Configuração do plugin Brics
 /// </summary>
-public class BricsConfig : BasePluginConfig
+public class BricsConfig
 {
-    [JsonPropertyName("enabled")]
-    public bool Enabled { get; set; } = false;
+    public bool Enabled { get; set; } = BricsCvars.Enabled;
 
-    [JsonPropertyName("mensagem_boas_vindas")]
-    public string MensagemBoasVindas { get; set; } = "Welcome to server, {NOME}!";
+    public string MensagemBoasVindas { get; set; } = BricsCvars.MensagemBoasVindas;
 
-    [JsonPropertyName("mostrar_no_chat")]
-    public bool MostrarNoChat { get; set; } = true;
+    public bool MostrarNoChat { get; set; } = BricsCvars.MostrarNoChat;
 
-    [JsonPropertyName("mostrar_no_centro")]
-    public bool MostrarNoCentro { get; set; } = true;
+    public bool MostrarNoCentro { get; set; } = BricsCvars.MostrarNoCentro;
 
-    [JsonPropertyName("cor_mensagem")]
-    public string CorMensagem { get; set; } = "Green";
+    public string CorMensagem { get; set; } = BricsCvars.CorMensagem;
 
-    [JsonPropertyName("api_url")]
-    public string ApiUrl { get; set; } = "";
+    public string ApiUrl { get; set; } = BricsCvars.ApiUrl;
 
-    [JsonPropertyName("api_token")]
-    public string ApiToken { get; set; } = "";
+    public string ApiToken { get; set; } = BricsCvars.ApiToken;
 
-    [JsonPropertyName("match_api_url")]
-    public string MatchApiUrl { get; set; } = "";
+    public string MatchApiUrl { get; set; } = BricsCvars.MatchApiUrl;
 
-    [JsonPropertyName("match_api_token")]
-    public string MatchApiToken { get; set; } = "";
+    public string MatchApiToken { get; set; } = BricsCvars.MatchApiToken;
 
-    [JsonPropertyName("min_players_ready")]
-    public int MinPlayersReady { get; set; } = 10;
+    public int MinPlayersReady { get; set; } = BricsCvars.MinPlayersReady;
 
-    [JsonPropertyName("rank_enabled")]
-    public bool RankEnabled { get; set; } = false;
+    public bool RankEnabled { get; set; } = BricsCvars.RankEnabled;
 
-    [JsonPropertyName("rank_api_url")]
-    public string RankApiUrl { get; set; } = "";
+    public string RankApiUrl { get; set; } = BricsCvars.RankApiUrl;
 
-    [JsonPropertyName("rank_api_token")]
-    public string RankApiToken { get; set; } = "";
+    public string RankApiToken { get; set; } = BricsCvars.RankApiToken;
 
-    [JsonPropertyName("demo_enabled")]
-    public bool DemoEnabled { get; set; } = true;
+    public bool DemoEnabled { get; set; } = BricsCvars.DemoEnabled;
 
-    [JsonPropertyName("demo_api_url")]
-    public string DemoApiUrl { get; set; } = "";
+    public string DemoApiUrl { get; set; } = BricsCvars.DemoApiUrl;
 
-    [JsonPropertyName("demo_api_token")]
-    public string DemoApiToken { get; set; } = "";
+    public string DemoApiToken { get; set; } = BricsCvars.DemoApiToken;
 
-    [JsonPropertyName("demo_auto_record")]
-    public bool DemoAutoRecord { get; set; } = true;
+    public bool DemoAutoRecord { get; set; } = BricsCvars.DemoAutoRecord;
 
-    [JsonPropertyName("demo_folder")]
-    public string DemoFolder { get; set; } = "Brics/demos";
+    public string DemoFolder { get; set; } = BricsCvars.DemoFolder;
 }
 
 /// <summary>
@@ -76,7 +57,7 @@ public class BricsConfig : BasePluginConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.0";
+    public override string ModuleVersion => "2.4.5";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 
@@ -108,7 +89,8 @@ public class Brics : BasePlugin
     public override void Load(bool hotReload)
     {
         Console.WriteLine("[Brics] ========================================");
-        Console.WriteLine("[Brics] Iniciando plugin Brics v2.4.0 (Sistema MIX)");
+        Console.WriteLine("[Brics] Iniciando plugin Brics v2.4.5 (Sistema MIX)");
+        Console.WriteLine($"[Brics] DLL carregada: {ModulePath}");
         Console.WriteLine("[Brics] ========================================");
 
         LoadEmbeddedConfig();
@@ -127,7 +109,7 @@ public class Brics : BasePlugin
 
         // Informações sobre configuração
         Console.WriteLine("[Brics] Configuração interna: Cvars/BricsCvars.cs");
-        Console.WriteLine("[Brics] Altere os valores em BricsCvars.cs e recompile o plugin");
+        Console.WriteLine("[Brics] Para alterar valores, edite BricsCvars.cs e recompile a DLL");
 
         // Informações sobre o sistema de cargos
         if (string.IsNullOrWhiteSpace(Config.ApiUrl))
@@ -172,7 +154,7 @@ public class Brics : BasePlugin
     private void LoadEmbeddedConfig()
     {
         Config = BricsCvars.CreateConfig();
-        Console.WriteLine("[Brics] Configuração interna carregada");
+        Console.WriteLine("[Brics] Configuração interna carregada de Cvars/BricsCvars.cs");
     }
 
     /// <summary>
@@ -291,6 +273,7 @@ public class Brics : BasePlugin
 
         // System Commands
         _systemCommands = new SystemCommands(_welcomeManager!, ShowConfigurationInstructions);
+        RegisterAllAttributes(_systemCommands);
         Console.WriteLine("[Brics] [Init] ✓ SystemCommands inicializado");
 
         // Match Commands
@@ -302,12 +285,13 @@ public class Brics : BasePlugin
             new FaltaCommands(_matchManager),
             new StartCommands(_matchManager, _cargoManager),
             new HelpCommands(_cargoManager),
-            new CancelarCommands(_matchManager, _cargoManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager),
+            new CancelarCommands(_matchManager, _cargoManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager, _rankStatsManager),
             new RrCommands(_knifeRoundManager),
             new FrrCommands(_beforeKnifeRoundManager, _cargoManager),
             new PauseCommands(_cargoManager),
             new SideChoiceCommands(_knifeRoundManager),
             new PlayerDisciplineCommands(_playerDisciplineManager, _cargoManager),
+            new RestrictedUtilityCommands(_cargoManager, _matchManager),
             _chatManager
         );
         Console.WriteLine("[Brics] [Init] ✓ MatchCommands inicializado");
@@ -425,12 +409,13 @@ public class Brics : BasePlugin
         return _gameEventManager?.OnTeamMenuCommand(player) ?? HookResult.Continue;
     }
     /// <summary>
-    /// Mostra como alterar a configuração interna do plugin.
+    /// Mostra onde alterar a configuração interna do plugin.
     /// </summary>
-    private void ShowConfigurationInstructions()
+    private string ShowConfigurationInstructions()
     {
         Console.WriteLine("[Brics] A configuração está embutida na DLL.");
-        Console.WriteLine("[Brics] Altere Cvars/BricsCvars.cs, recompile e recarregue o plugin.");
+        Console.WriteLine("[Brics] Altere Cvars/BricsCvars.cs, recompile e substitua a DLL no servidor.");
+        return "Configuração interna: altere Cvars/BricsCvars.cs, recompile e substitua a DLL.";
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,6 +13,9 @@ public class DemoManager : IDemoManager
     private const int MaxSourceTvAttempts = 20;
     private const int MaxFileConfirmationAttempts = 40;
     private const int MaxFinalizationAttempts = 20;
+    private const int MaxUploadAttempts = 3;
+    private const int MinimumUploadTimeoutSeconds = 90;
+    private const int MaximumUploadTimeoutSeconds = 1800;
     private const float RetrySeconds = 0.25f;
 
     private readonly BasePlugin _plugin;
@@ -35,9 +39,10 @@ public class DemoManager : IDemoManager
         _config = config;
         _httpClient = new HttpClient
         {
-            Timeout = TimeSpan.FromMinutes(30)
+            // Cada tentativa usa um timeout proprio, calculado pelo tamanho do arquivo.
+            Timeout = Timeout.InfiniteTimeSpan
         };
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("BricsPlugin/2.4.0");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("BricsPlugin/2.4.5");
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
@@ -91,7 +96,8 @@ public class DemoManager : IDemoManager
                 resolvedMatchId,
                 resolvedMap ?? "unknown",
                 team1Name ?? string.Empty,
-                team2Name ?? string.Empty);
+                team2Name ?? string.Empty,
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
 
             CurrentDemoName = demoName;
             CurrentDemoPath = absolutePath;
@@ -126,6 +132,7 @@ public class DemoManager : IDemoManager
         if (!_recordCommandSent)
         {
             Console.WriteLine($"[Brics] [Demo] Inicio pendente cancelado | motivo={reason}");
+            context.FileFinalization.TrySetResult(false);
             ClearActiveState();
             return;
         }
@@ -145,6 +152,26 @@ public class DemoManager : IDemoManager
         IsFinalizing = true;
         _recordCommandSent = false;
         _ = FinalizeAndUploadAsync(context);
+    }
+
+    public async Task WaitForFileFinalizationAsync(TimeSpan timeout)
+    {
+        var finalization = _currentContext?.FileFinalization.Task;
+        if (finalization == null || finalization.IsCompleted)
+            return;
+
+        try
+        {
+            var finalized = await finalization.WaitAsync(timeout);
+            Console.WriteLine(finalized
+                ? "[Brics] [Demo] Arquivo confirmado antes da troca de mapa"
+                : "[Brics] [Demo] Nao havia gravacao pendente antes da troca de mapa");
+        }
+        catch (TimeoutException)
+        {
+            Console.WriteLine(
+                $"[Brics] [Demo] Limite de {timeout.TotalSeconds:F0}s atingido aguardando o arquivo; continuando a troca de mapa");
+        }
     }
 
     private void TryStartWhenSourceTvIsReady(int generation, int attempt)
@@ -222,6 +249,7 @@ public class DemoManager : IDemoManager
         }
 
         Console.WriteLine($"[Brics] [Demo] Gravacao nao iniciada: {reason}");
+        _currentContext?.FileFinalization.TrySetResult(false);
         ClearActiveState();
     }
 
@@ -239,6 +267,7 @@ public class DemoManager : IDemoManager
             }
 
             Console.WriteLine($"[Brics] [Demo] Arquivo finalizado: {context.AbsolutePath} ({stableLength} bytes)");
+            context.FileFinalization.TrySetResult(true);
 
             if (ReferenceEquals(_currentContext, context))
             {
@@ -268,6 +297,7 @@ public class DemoManager : IDemoManager
         }
         finally
         {
+            context.FileFinalization.TrySetResult(false);
             if (!activeStateCleared && ReferenceEquals(_currentContext, context))
                 ClearActiveState();
         }
@@ -293,12 +323,26 @@ public class DemoManager : IDemoManager
 
     private async Task UploadDemoFileAsync(DemoRecordingContext context)
     {
-        const int maxUploadAttempts = 3;
-
-        for (var attempt = 1; attempt <= maxUploadAttempts; attempt++)
+        var fileLength = GetFileLength(context.AbsolutePath);
+        if (fileLength <= 0)
         {
+            Console.WriteLine($"[Brics] [Demo] Upload cancelado: arquivo ausente ou vazio em {context.AbsolutePath}");
+            return;
+        }
+
+        var attemptTimeout = CalculateUploadTimeout(fileLength);
+
+        for (var attempt = 1; attempt <= MaxUploadAttempts; attempt++)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            Console.WriteLine(
+                $"[Brics] [Demo] Iniciando upload ({attempt}/{MaxUploadAttempts}) | " +
+                $"match={context.MatchId} | arquivo={context.DemoName} | bytes={fileLength} | " +
+                $"timeout={(int)attemptTimeout.TotalSeconds}s | destino={_config.DemoApiUrl}");
+
             try
             {
+                using var timeout = new CancellationTokenSource(attemptTimeout);
                 using var request = new HttpRequestMessage(HttpMethod.Post, _config.DemoApiUrl);
                 if (!string.IsNullOrWhiteSpace(_config.DemoApiToken))
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.DemoApiToken);
@@ -320,30 +364,73 @@ public class DemoManager : IDemoManager
                     useAsync: true);
                 using var fileContent = new StreamContent(stream);
                 fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                fileContent.Headers.ContentLength = stream.Length;
                 form.Add(fileContent, "demo", context.DemoName);
                 request.Content = form;
 
-                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-                var responseBody = await response.Content.ReadAsStringAsync();
+                using var response = await _httpClient.SendAsync(
+                    request,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    timeout.Token);
+                var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
 
                 if (response.IsSuccessStatusCode)
                 {
-                    Console.WriteLine($"[Brics] [Demo] Arquivo enviado para API: {context.DemoName}");
+                    Console.WriteLine(
+                        $"[Brics] [Demo] Arquivo enviado para API: {context.DemoName} | " +
+                        $"HTTP {(int)response.StatusCode} | bytes={fileLength} | tempo={stopwatch.Elapsed.TotalSeconds:F1}s");
                     return;
                 }
 
-                Console.WriteLine($"[Brics] [Demo] Upload falhou ({attempt}/{maxUploadAttempts}): HTTP {(int)response.StatusCode} {response.StatusCode} | {responseBody}");
+                Console.WriteLine(
+                    $"[Brics] [Demo] Upload falhou ({attempt}/{MaxUploadAttempts}) | " +
+                    $"HTTP {(int)response.StatusCode} {response.StatusCode} | tempo={stopwatch.Elapsed.TotalSeconds:F1}s | " +
+                    $"resposta={TrimForLog(responseBody)}");
+            }
+            catch (OperationCanceledException)
+            {
+                Console.WriteLine(
+                    $"[Brics] [Demo] Upload expirou ({attempt}/{MaxUploadAttempts}) apos " +
+                    $"{stopwatch.Elapsed.TotalSeconds:F1}s; o arquivo local foi preservado");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Brics] [Demo] Upload falhou ({attempt}/{maxUploadAttempts}): {ex.Message}");
+                Console.WriteLine(
+                    $"[Brics] [Demo] Upload falhou ({attempt}/{MaxUploadAttempts}) apos " +
+                    $"{stopwatch.Elapsed.TotalSeconds:F1}s: {ex.GetType().Name}: {ex.Message}");
             }
 
-            if (attempt < maxUploadAttempts)
+            if (attempt < MaxUploadAttempts)
+            {
+                Console.WriteLine($"[Brics] [Demo] Nova tentativa em {attempt * 2}s: {context.DemoName}");
                 await Task.Delay(TimeSpan.FromSeconds(attempt * 2));
+            }
         }
 
-        Console.WriteLine($"[Brics] [Demo] Upload abandonado apos 3 tentativas; arquivo mantido em {context.AbsolutePath}");
+        Console.WriteLine($"[Brics] [Demo] Upload abandonado apos {MaxUploadAttempts} tentativas; arquivo mantido em {context.AbsolutePath}");
+    }
+
+    private static TimeSpan CalculateUploadTimeout(long fileLength)
+    {
+        // Reserva 90 segundos e acrescenta aproximadamente 1 segundo por MiB.
+        // Assim demos grandes nao herdam um limite curto, mas nenhuma tentativa fica infinita.
+        var sizeInMebibytes = (long)Math.Ceiling(fileLength / (1024d * 1024d));
+        var timeoutSeconds = Math.Clamp(
+            MinimumUploadTimeoutSeconds + sizeInMebibytes,
+            MinimumUploadTimeoutSeconds,
+            MaximumUploadTimeoutSeconds);
+
+        return TimeSpan.FromSeconds(timeoutSeconds);
+    }
+
+    private static string TrimForLog(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "(vazia)";
+
+        const int maxLength = 500;
+        var singleLine = value.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return singleLine.Length <= maxLength ? singleLine : $"{singleLine[..maxLength]}...";
     }
 
     private (string AbsoluteDirectory, string RelativeDirectory) ResolveDemoPaths()
@@ -453,5 +540,6 @@ public class DemoManager : IDemoManager
         string MatchId,
         string MapName,
         string Team1Name,
-        string Team2Name);
+        string Team2Name,
+        TaskCompletionSource<bool> FileFinalization);
 }

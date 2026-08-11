@@ -10,6 +10,7 @@ public interface IMatchRoundLiveManager
     bool IsLive { get; }
     void StartLive(MatchApiResponse config, bool team1IsCT);
     void StopLive();
+    Task WaitForDemoFileFinalizationAsync(TimeSpan timeout);
     void OnRoundStart();
     bool HandlePlayerTeamChange(CCSPlayerController player, CsTeam newTeam);
 }
@@ -53,6 +54,11 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         _matchConfig = null;
         _generation++;
         Console.WriteLine("[Brics] [Live] Estado live finalizado");
+    }
+
+    public Task WaitForDemoFileFinalizationAsync(TimeSpan timeout)
+    {
+        return _demoManager?.WaitForFileFinalizationAsync(timeout) ?? Task.CompletedTask;
     }
 
     public void OnRoundStart()

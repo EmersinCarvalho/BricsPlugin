@@ -2,17 +2,14 @@
 
 ## Configuração interna
 
-Todas as configurações ficam em `Cvars/BricsCvars.cs` e são compiladas junto
-com o plugin. O Brics não cria nem lê um `Brics.json` fora da pasta do plugin.
+Todas as configurações são lidas exclusivamente de `Cvars/BricsCvars.cs` e
+compiladas dentro da DLL. O plugin não cria nem lê `Brics.json`.
 
 Antes de compilar, ajuste as URLs, tokens e opções necessárias:
 
 ```csharp
-public const bool Enabled = true;
-public const string ApiUrl = "https://mixcs2.pt/api/cargos";
-public const string ApiToken = "";
-public const string MatchApiUrl = "https://mixcs2.pt/sala/partida-id-1";
-public const string MatchApiToken = "";
+public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
+public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-1";
 public const int MinPlayersReady = 10;
 ```
 
@@ -22,8 +19,7 @@ Compile o projeto:
 dotnet build Brics.csproj -c Release
 ```
 
-Como a configuração faz parte da DLL, qualquer alteração exige uma nova
-compilação e a substituição da DLL instalada.
+Qualquer alteração exige uma nova compilação e a substituição da DLL instalada.
 
 ## Instalação no servidor CS2
 
@@ -44,7 +40,7 @@ csgo/
                 └── Brics.dll
 ```
 
-Reinicie o servidor ou recarregue o plugin pelo console:
+Reinicie o servidor ou recarregue diretamente o plugin:
 
 ```text
 css_plugins reload Brics
@@ -52,12 +48,11 @@ css_plugins reload Brics
 
 ## Verificação
 
-Use `css_plugins list`. O console do servidor também deve informar:
+Use `css_plugins list`. O console também deve informar:
 
 ```text
-[Brics] Configuração interna: Cvars/BricsCvars.cs
+[Brics] Iniciando plugin Brics v2.4.5 (Sistema MIX)
+[Brics] DLL carregada: .../plugins/Brics/Brics.dll
+[Brics] Configuração interna carregada de Cvars/BricsCvars.cs
 [Brics] Plugin carregado com sucesso!
 ```
-
-O comando `css_brics_reload` apenas explica o processo de alteração; ele não
-recarrega valores em tempo de execução, pois eles estão embutidos na DLL.

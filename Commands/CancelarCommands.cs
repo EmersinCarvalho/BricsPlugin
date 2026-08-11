@@ -12,19 +12,22 @@ public class CancelarCommands
     private readonly IWarmupManager? _warmupManager;
     private readonly IKnifeRoundManager? _knifeRoundManager;
     private readonly IMatchRoundLiveManager? _matchRoundLiveManager;
+    private readonly IRankStatsManager? _rankStatsManager;
 
     public CancelarCommands(
         IMatchManager? matchManager,
         ICargoManager? cargoManager,
         IWarmupManager? warmupManager,
         IKnifeRoundManager? knifeRoundManager = null,
-        IMatchRoundLiveManager? matchRoundLiveManager = null)
+        IMatchRoundLiveManager? matchRoundLiveManager = null,
+        IRankStatsManager? rankStatsManager = null)
     {
         _matchManager = matchManager;
         _cargoManager = cargoManager;
         _warmupManager = warmupManager;
         _knifeRoundManager = knifeRoundManager;
         _matchRoundLiveManager = matchRoundLiveManager;
+        _rankStatsManager = rankStatsManager;
     }
 
     public HookResult ProcessCancelarCommand(CCSPlayerController? player, string mensagem)
@@ -40,7 +43,7 @@ public class CancelarCommands
             var cargoId = _cargoManager.GetPlayerRank(player.SteamID.ToString());
             if (cargoId == null || cargoId != 6)
             {
-                player.PrintToChat($" {ChatColors.Red}[BRICS]{ChatColors.Default} Apenas administradores podem usar este comando!");
+                player.PrintToChat($" {ChatColors.Red}[BRICS]{ChatColors.Default} Somente o maior cargo pode usar este comando!");
                 return HookResult.Handled;
             }
         }
@@ -48,13 +51,20 @@ public class CancelarCommands
         Server.PrintToChatAll($" {ChatColors.Red}[BRICS]{ChatColors.Default} Partida cancelada por {ChatColors.Gold}{player.PlayerName}{ChatColors.Default}. Reiniciando aquecimento...");
         Console.WriteLine($"[Brics] Partida cancelada por {player.PlayerName}");
 
+        if (_rankStatsManager?.IsTracking == true)
+        {
+            Console.WriteLine("[Brics] [Ranks] Enviando estatisticas parciais da partida cancelada");
+            _ = _rankStatsManager.FinishAndSendAsync();
+        }
+
         MatchResetManager.ResetToInitialState(
             _matchManager,
             _warmupManager,
             _knifeRoundManager,
             _matchRoundLiveManager,
             $"Partida cancelada por {player.PlayerName}",
-            announce: false);
+            announce: false,
+            demoFinalizationTimeout: TimeSpan.FromSeconds(10));
 
         return HookResult.Handled;
     }
