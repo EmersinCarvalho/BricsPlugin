@@ -9,7 +9,7 @@ namespace Brics.Cvars;
 public static class BricsCvars
 {
     // Geral e mensagem de boas-vindas
-    public const bool Enabled = true;
+    public const bool Enabled = true; 
     public const string MensagemBoasVindas = "BEM VINDO AO SERVIDOR BRICS, {NOME}!\nUse !help E VEJA OS COMANDOS DISPONIVEIS!";
     public const bool MostrarNoChat = true;
     public const bool MostrarNoCentro = true;
@@ -18,7 +18,7 @@ public static class BricsCvars
     // API de cargos e sistema MIX
     public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
     public const string ApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
-    public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-1";
+    public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-2";
     public const string MatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const int MinPlayersReady = 10;
 

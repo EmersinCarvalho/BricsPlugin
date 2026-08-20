@@ -166,6 +166,18 @@ public class MatchManager : IMatchManager
         return false;
     }
 
+    private static string GetApiEndpointPreview(string apiUrl)
+    {
+        if (Uri.TryCreate(apiUrl, UriKind.Absolute, out var uri))
+        {
+            var endpoint = uri.Segments.LastOrDefault()?.Trim('/');
+            if (!string.IsNullOrWhiteSpace(endpoint))
+                return $".../{endpoint}";
+        }
+
+        return "...";
+    }
+
     /// <summary>
     /// Obtém o MIX atual
     /// </summary>
@@ -191,10 +203,11 @@ public class MatchManager : IMatchManager
 
             if (matchConfig == null)
             {
+                var apiEndpoint = GetApiEndpointPreview(_apiUrl);
                 Server.NextFrame(() =>
                 {
                     if (player != null && player.IsValid)
-                        player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Nenhuma partida ativa no momento!");
+                        player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Nenhuma partida encontrada em {apiEndpoint}");
                 });
                 Console.WriteLine("[Brics] [Mix] Falha ao carregar configuração da partida");
                 return false;
