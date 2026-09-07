@@ -18,7 +18,13 @@ public static class BricsCvars
     // API de cargos e sistema MIX
     public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
     public const string ApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
-    public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-2";
+    // GET and room-close POST share the backend and registered server identity.
+    public static string BackendBaseUrl => Environment.GetEnvironmentVariable("BRICS_BACKEND_BASE_URL") ?? "https://api.mixcs2.pt";
+    public static long ServerId => Environment.GetEnvironmentVariable("BRICS_SERVER_ID") is { } value
+        ? (long.TryParse(value, out var id) ? id : 0) : 2;
+    public static string MatchApiUrl => $"{BackendBaseUrl.TrimEnd('/')}/sala/partida-id-{ServerId}";
+    // Mesmo valor de BRICS_ROOM_CLOSE_API_TOKEN no backend. Altere e recompile a DLL.
+    public const string RoomCloseApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const string MatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const int MinPlayersReady = 10;
 
@@ -46,6 +52,9 @@ public static class BricsCvars
             ApiUrl = ApiUrl,
             ApiToken = ApiToken,
             MatchApiUrl = MatchApiUrl,
+            BackendBaseUrl = BackendBaseUrl,
+            ServerId = ServerId,
+            RoomCloseApiToken = RoomCloseApiToken,
             MatchApiToken = MatchApiToken,
             MinPlayersReady = MinPlayersReady,
             RankEnabled = RankEnabled,

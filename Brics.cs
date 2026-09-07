@@ -32,6 +32,10 @@ public class BricsConfig
 
     public string MatchApiToken { get; set; } = BricsCvars.MatchApiToken;
 
+    public string BackendBaseUrl { get; set; } = BricsCvars.BackendBaseUrl;
+    public long ServerId { get; set; } = BricsCvars.ServerId;
+    public string RoomCloseApiToken { get; set; } = BricsCvars.RoomCloseApiToken;
+
     public int MinPlayersReady { get; set; } = BricsCvars.MinPlayersReady;
 
     public bool RankEnabled { get; set; } = BricsCvars.RankEnabled;
@@ -80,6 +84,7 @@ public class Brics : BasePlugin
     private MatchMapFlowManager? _matchMapFlowManager;
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
+    private RoomCloseManager? _roomCloseManager;
     private string? _currentMapName;
 
     // Commands
@@ -99,7 +104,7 @@ public class Brics : BasePlugin
         InitializeManagers();
         _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager);
         _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager);
-        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager);
+        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager);
 
         // Inicializa os Commands
         InitializeCommands();
@@ -164,6 +169,9 @@ public class Brics : BasePlugin
     {
         Console.WriteLine("[Brics] [Init] Inicializando Managers...");
 
+        _roomCloseManager = new RoomCloseManager(Config.BackendBaseUrl, Config.RoomCloseApiToken,
+            Path.Combine(ModuleDirectory, "room_close_outbox"));
+
         // Welcome Manager
         _welcomeManager = new WelcomeManager(
             Config.Enabled,
@@ -199,7 +207,7 @@ public class Brics : BasePlugin
         // Match Manager (MIX System)
         if (!string.IsNullOrWhiteSpace(Config.MatchApiUrl))
         {
-            _matchManager = new MatchManager(this, Config.MatchApiUrl, Config.MatchApiToken, Config.MinPlayersReady);
+            _matchManager = new MatchManager(this, Config.MatchApiUrl, Config.MatchApiToken, Config.MinPlayersReady, Config.ServerId);
             Console.WriteLine($"[Brics] [Init] ✓ MatchManager inicializado");
             Console.WriteLine($"[Brics] [Init] API MIX: {Config.MatchApiUrl}");
             Console.WriteLine($"[Brics] [Init] Jogadores necessários: {Config.MinPlayersReady}");
@@ -292,12 +300,15 @@ public class Brics : BasePlugin
             new SideChoiceCommands(_knifeRoundManager),
             new PlayerDisciplineCommands(_playerDisciplineManager, _cargoManager),
             new RestrictedUtilityCommands(_cargoManager, _matchManager),
-            _chatManager
+            _chatManager,
+            new FecharSalaCommands(_matchManager, _cargoManager, _roomCloseManager)
         );
         Console.WriteLine("[Brics] [Init] ✓ MatchCommands inicializado");
         AddCommand("css_demostart", "Inicia manualmente a gravacao CSTV/GOTV", OnDemoStartCommand);
         AddCommand("css_demostop", "Para a gravacao CSTV/GOTV atual", OnDemoStopCommand);
         AddCommand("css_demostatus", "Mostra o estado da gravacao CSTV/GOTV", OnDemoStatusCommand);
+        AddCommand("css_roomclose_retry", "Retoma entrega suspensa: <matchid> <servidor_id> (console)", OnRoomCloseRetryCommand);
+        AddCommand("css_roomclose_status", "Diagnostico do emissor: [matchid servidor_id] (console)", OnRoomCloseStatusCommand);
         Console.WriteLine("[Brics] [Init] Demo commands inicializados");
     }
 
@@ -431,6 +442,72 @@ public class Brics : BasePlugin
     private void OnMapEnd()
     {
         _demoManager?.StopDemo("fim ou troca de mapa");
+        _matchRoundLiveManager?.StopLive();
+    }
+
+    private void OnRoomCloseStatusCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        if (player != null)
+        {
+            command.ReplyToCommand("[Brics] Comando permitido somente no console do servidor.");
+            return;
+        }
+        RoomClosePayload? payload = null;
+        if (command.ArgCount != 1)
+        {
+            if (command.ArgCount != 3 || !long.TryParse(command.GetArg(1), out var matchId) ||
+                !long.TryParse(command.GetArg(2), out var serverId) ||
+                !RoomClosePayload.IsValidId(matchId) || !RoomClosePayload.IsValidId(serverId))
+            {
+                command.ReplyToCommand("Uso: css_roomclose_status [matchid servidor_id]");
+                return;
+            }
+            payload = new RoomClosePayload(matchId, serverId);
+        }
+        Console.WriteLine($"[Brics] [RoomClose] DLL carregada: {ModulePath}; servidor configurado={Config.ServerId}");
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                Console.WriteLine(_roomCloseManager == null ? "[Brics] [RoomClose] Emissor nao inicializado."
+                    : await _roomCloseManager.GetStatusAsync(payload));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Brics] [RoomClose] Falha no diagnostico: {ex.GetType().Name}");
+            }
+        });
+    }
+
+    private void OnRoomCloseRetryCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        if (player != null)
+        {
+            command.ReplyToCommand("[Brics] Comando permitido somente no console do servidor.");
+            return;
+        }
+        if (command.ArgCount != 3 || !long.TryParse(command.GetArg(1), out var matchId) ||
+            !long.TryParse(command.GetArg(2), out var serverId) ||
+            !RoomClosePayload.IsValidId(matchId) || !RoomClosePayload.IsValidId(serverId))
+        {
+            command.ReplyToCommand("Uso: css_roomclose_retry <matchid> <servidor_id>");
+            return;
+        }
+        _ = ResumeRoomCloseAsync(new RoomClosePayload(matchId, serverId));
+    }
+
+    private async Task ResumeRoomCloseAsync(RoomClosePayload payload)
+    {
+        try
+        {
+            var resumed = _roomCloseManager != null && await _roomCloseManager.ResumeAsync(payload);
+            Console.WriteLine($"[Brics] [RoomClose] matchid={payload.MatchId} servidor_id={payload.ServerId}: " +
+                (resumed ? "Entrega retomada." : "Nenhuma entrega suspensa com esses IDs."));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Brics] [RoomClose] Falha ao retomar entrega: {ex.GetType().Name}");
+        }
     }
 
     public void StartDemoRecording(string? matchId = null, string? mapName = null)
@@ -621,6 +698,9 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] Descarregando plugin...");
         Console.WriteLine("[Brics] ========================================");
         _demoManager?.StopDemo("plugin descarregado");
+        _gameEventManager?.Stop();
+        if (_roomCloseManager != null)
+            _ = _roomCloseManager.DisposeAsync();
         Console.WriteLine("[Brics] Plugin descarregado com sucesso!");
     }
 }

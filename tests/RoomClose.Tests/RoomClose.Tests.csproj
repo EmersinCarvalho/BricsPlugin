@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Managers/RoomCloseManager.cs" Link="RoomCloseManager.cs" />
+    <Compile Include="../../Commands/FecharSalaCommands.cs" Link="FecharSalaCommands.cs" />
+    <Compile Include="../../Managers/GameEventManager.cs" Link="GameEventManager.cs" />
+    <Compile Include="../../Models/RoomCloseModels.cs" Link="RoomCloseModels.cs" />
+    <Compile Include="../../Models/MatchModels.cs" Link="MatchModels.cs" />
+  </ItemGroup>
+</Project>

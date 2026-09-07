@@ -1,6 +1,7 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
+using Brics.Models;
 
 namespace Brics.Managers;
 
@@ -13,6 +14,8 @@ public class GameEventManager
     private readonly IWarmupManager? _warmupManager;
     private readonly IRankStatsManager? _rankStatsManager;
     private bool _resettingAfterLiveEnd;
+    private readonly RoomCloseManager? _roomCloseManager;
+    private readonly CancellationTokenSource _stop = new();
 
     public GameEventManager(
         BasePlugin plugin,
@@ -20,7 +23,8 @@ public class GameEventManager
         IKnifeRoundManager? knifeRoundManager,
         IMatchRoundLiveManager? matchRoundLiveManager,
         IWarmupManager? warmupManager,
-        IRankStatsManager? rankStatsManager = null)
+        IRankStatsManager? rankStatsManager = null,
+        RoomCloseManager? roomCloseManager = null)
     {
         _plugin = plugin;
         _matchManager = matchManager;
@@ -28,6 +32,7 @@ public class GameEventManager
         _matchRoundLiveManager = matchRoundLiveManager;
         _warmupManager = warmupManager;
         _rankStatsManager = rankStatsManager;
+        _roomCloseManager = roomCloseManager;
     }
 
     public HookResult OnRoundEnd(EventRoundEnd @event)
@@ -45,30 +50,76 @@ public class GameEventManager
 
     public HookResult OnMatchEnd()
     {
-        if (_matchRoundLiveManager?.IsLive != true || _resettingAfterLiveEnd)
+        if (_matchRoundLiveManager?.IsLive != true || !_matchRoundLiveManager.HasLiveStarted || _resettingAfterLiveEnd)
             return HookResult.Continue;
+
+        var endedMix = _matchManager?.GetCurrentMix();
+        var payload = RoomClosePayload.Capture(endedMix);
+        if (payload == null || _roomCloseManager == null)
+        {
+            Console.WriteLine("[Brics] [RoomClose] Fim ignorado: identidade ausente/invalida ou serie sem encerramento definitivo suportado.");
+            return HookResult.Continue;
+        }
 
         _resettingAfterLiveEnd = true;
         Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Partida finalizada. Voltando ao aquecimento...");
-        Console.WriteLine("[Brics] [Live] Fim da partida detectado. Reset automatico em 8 segundos.");
+        // FinishAndSendAsync captures all players/stats synchronously before its first await.
         _ = _rankStatsManager?.FinishAndSendAsync();
-        _matchRoundLiveManager.StopLive();
-
-        _plugin.AddTimer(8.0f, () =>
-        {
-            MatchResetManager.ResetToInitialState(
-                _matchManager,
-                _warmupManager,
-                _knifeRoundManager,
-                _matchRoundLiveManager,
-                "[BRICS] Partida finalizada. Reiniciando aquecimento...",
-                announce: false);
-
-            _resettingAfterLiveEnd = false;
-        });
+        _ = Task.Run(() => PersistEndAsync(payload, endedMix!));
 
         return HookResult.Continue;
     }
+
+    private async Task PersistEndAsync(RoomClosePayload payload, MixState endedMix)
+    {
+        try
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                try
+                {
+                    await _roomCloseManager!.EnqueueAsync(payload);
+                    break;
+                }
+                catch (OperationCanceledException) { return; }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Brics] [RoomClose] matchid={payload.MatchId} servidor_id={payload.ServerId} " +
+                        $"codigo=OUTBOX_WRITE_FAILED tipo={ex.GetType().Name}; estado local preservado. Nova tentativa em 5s.");
+                    await Task.Delay(TimeSpan.FromSeconds(5), _stop.Token);
+                }
+            }
+
+            if (_stop.IsCancellationRequested)
+                return;
+            Server.NextFrame(() =>
+            {
+                if (_stop.IsCancellationRequested)
+                    return;
+                if (!ReferenceEquals(_matchManager?.GetCurrentMix(), endedMix))
+                {
+                    _resettingAfterLiveEnd = false;
+                    return;
+                }
+                _matchRoundLiveManager?.StopLive();
+                Console.WriteLine("[Brics] [Live] Encerramento persistido. Reset automatico em 8 segundos.");
+                _plugin.AddTimer(8.0f, () =>
+                {
+                    if (_stop.IsCancellationRequested)
+                        return;
+                    // An admin may have cancelled A and loaded B while persistence/reset waited.
+                    if (ReferenceEquals(_matchManager?.GetCurrentMix(), endedMix))
+                        MatchResetManager.ResetToInitialState(
+                            _matchManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager,
+                            "[BRICS] Partida finalizada. Reiniciando aquecimento...", announce: false);
+                    _resettingAfterLiveEnd = false;
+                });
+            });
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    public void Stop() => _stop.Cancel();
 
     public HookResult OnItemPurchase(EventItemPurchase @event, GameEventInfo info)
     {

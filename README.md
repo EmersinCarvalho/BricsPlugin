@@ -1,5 +1,8 @@
 # Brics - CS2 Plugin v2.4.0
 
+Encerramento automatico de salas: veja [ROOM-CLOSE.md](ROOM-CLOSE.md) para
+configurar o POST, token privado, fila persistente e retomada de entregas.
+
 Plugin Brics para Counter-Strike 2 usando CounterStrikeSharp.
 Sistema modular de boas-vindas, cargos VIP, gerenciamento de permissões e **Sistema MIX automático**!
 

@@ -1,0 +1,5 @@
+# New room-close build/test outputs and server-local delivery journal.
+obj/RoomCloseRelease/
+tests/**/bin/
+tests/**/obj/
+**/room_close_outbox/

@@ -8,7 +8,7 @@ namespace Brics.Models;
 public class MatchApiResponse
 {
     [JsonPropertyName("matchid")]
-    public int MatchId { get; set; }
+    public long MatchId { get; set; }
 
     [JsonPropertyName("team1")]
     public TeamData Team1 { get; set; } = new TeamData();
@@ -64,7 +64,8 @@ public class SpectatorData
 /// </summary>
 public class MixState
 {
-    public int MatchId { get; set; }
+    public long MatchId { get; init; }
+    public long ServerId { get; init; }
     public MatchApiResponse? Configuration { get; set; }
     public HashSet<string> PlayersReady { get; set; } = new HashSet<string>();
     public bool IsStarted { get; set; }

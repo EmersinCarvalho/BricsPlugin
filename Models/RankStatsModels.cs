@@ -5,7 +5,7 @@ namespace Brics.Models;
 public class RankMatchPayload
 {
     [JsonPropertyName("match_id")]
-    public int MatchId { get; set; }
+    public long MatchId { get; set; }
 
     [JsonPropertyName("map")]
     public string Map { get; set; } = string.Empty;

@@ -8,6 +8,7 @@ namespace Brics.Managers;
 public interface IMatchRoundLiveManager
 {
     bool IsLive { get; }
+    bool HasLiveStarted { get; }
     void StartLive(MatchApiResponse config, bool team1IsCT);
     void StopLive();
     Task WaitForDemoFileFinalizationAsync(TimeSpan timeout);
@@ -27,6 +28,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
     private int _generation;
 
     public bool IsLive => _isLive;
+    public bool HasLiveStarted { get; private set; }
 
     public MatchRoundLiveManager(BasePlugin plugin, IRankStatsManager? rankStatsManager = null, IDemoManager? demoManager = null)
     {
@@ -41,6 +43,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
         _matchConfig = config;
         _team1IsCT = team1IsCT;
         _isLive = true;
+        HasLiveStarted = false;
         var generation = ++_generation;
 
         Console.WriteLine("[Brics] [Live] Preparando partida live");
@@ -51,6 +54,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
     {
         _demoManager?.StopDemo("fim do modo live");
         _isLive = false;
+        HasLiveStarted = false;
         _matchConfig = null;
         _generation++;
         Console.WriteLine("[Brics] [Live] Estado live finalizado");
@@ -105,6 +109,7 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
                 return;
 
             var ctName = team1IsCT ? config.Team1.Name : config.Team2.Name;
+            HasLiveStarted = true;
             var tName = team1IsCT ? config.Team2.Name : config.Team1.Name;
 
             Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} PARTIDA AO VIVO! Boa sorte!");

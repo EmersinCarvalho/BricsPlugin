@@ -21,6 +21,7 @@ public class ChatCommandRouter
     private readonly PlayerDisciplineCommands? _playerDisciplineCommands;
     private readonly RestrictedUtilityCommands? _restrictedUtilityCommands;
     private readonly IChatManager? _chatManager;
+    private readonly FecharSalaCommands? _fecharSalaCommands;
 
     public ChatCommandRouter(
         ISkinManager? skinManager,
@@ -37,7 +38,8 @@ public class ChatCommandRouter
         SideChoiceCommands? sideChoiceCommands,
         PlayerDisciplineCommands? playerDisciplineCommands,
         RestrictedUtilityCommands? restrictedUtilityCommands,
-        IChatManager? chatManager)
+        IChatManager? chatManager,
+        FecharSalaCommands? fecharSalaCommands = null)
     {
         _skinManager = skinManager;
         _mapCommands = mapCommands;
@@ -54,6 +56,7 @@ public class ChatCommandRouter
         _playerDisciplineCommands = playerDisciplineCommands;
         _restrictedUtilityCommands = restrictedUtilityCommands;
         _chatManager = chatManager;
+        _fecharSalaCommands = fecharSalaCommands;
     }
 
     public HookResult Process(CCSPlayerController player, CommandInfo commandInfo, bool isTeamChat)
@@ -93,6 +96,10 @@ public class ChatCommandRouter
         var cancelarResult = _cancelarCommands?.ProcessCancelarCommand(player, mensagem) ?? HookResult.Continue;
         if (cancelarResult == HookResult.Handled)
             return cancelarResult;
+
+        var fecharSalaResult = _fecharSalaCommands?.Process(player, mensagem) ?? HookResult.Continue;
+        if (fecharSalaResult == HookResult.Handled)
+            return fecharSalaResult;
 
         var rrResult = _rrCommands?.ProcessRrCommand(player, mensagem) ?? HookResult.Continue;
         if (rrResult == HookResult.Handled)

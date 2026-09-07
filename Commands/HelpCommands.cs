@@ -41,6 +41,7 @@ public class HelpCommands
 
             if (cargoId == 6)
             {
+                player.PrintToChat($" {ChatColors.Gold}!fecharsala{ChatColors.Default}  -> {ChatColors.Gold}[Admin]{ChatColors.Default} Testar fechamento real da sala no site (partida continua)");
                 player.PrintToChat($" {ChatColors.Gold}!start{ChatColors.Default}       -> {ChatColors.Gold}[Admin]{ChatColors.Default} Forcar inicio da partida");
                 player.PrintToChat($" {ChatColors.Gold}!cancelar{ChatColors.Default}    -> {ChatColors.Gold}[Admin]{ChatColors.Default} Cancelar partida e voltar ao aquecimento");
                 player.PrintToChat($" {ChatColors.Gold}!rr{ChatColors.Default}          -> {ChatColors.Gold}[Admin]{ChatColors.Default} Reiniciar o round de faca");

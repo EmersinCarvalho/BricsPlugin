@@ -35,18 +35,20 @@ public class MatchManager : IMatchManager
     private readonly string _apiUrl;
     private readonly string _apiToken;
     private readonly int _minPlayersReady;
+    private readonly long _serverId;
     private MixState? _currentMix;
     private readonly HttpClient _httpClient;
     private Action<MatchApiResponse>? _onMatchReadyCallback;
     private string? _currentMapName;
     private string MixStatePath => Path.Combine(_plugin.ModuleDirectory, "match_state.json");
 
-    public MatchManager(BasePlugin plugin, string apiUrl, string apiToken, int minPlayersReady = 10)
+    public MatchManager(BasePlugin plugin, string apiUrl, string apiToken, int minPlayersReady = 10, long serverId = 0)
     {
         _plugin = plugin;
         _apiUrl = apiUrl;
         _apiToken = apiToken;
         _minPlayersReady = minPlayersReady;
+        _serverId = serverId;
         _httpClient = new HttpClient();
         
         // Adiciona headers padrão
@@ -100,6 +102,17 @@ public class MatchManager : IMatchManager
             if (matchData == null)
             {
                 Console.WriteLine("[Brics] [Mix] Erro ao desserializar dados da partida");
+                return null;
+            }
+
+            if (!RoomClosePayload.IsValidId(matchData.MatchId) || !RoomClosePayload.IsValidId(_serverId))
+            {
+                Console.WriteLine("[Brics] [Mix] matchid ou servidor_id invalido; esperado inteiro positivo seguro.");
+                return null;
+            }
+            if (!RoomClosePayload.IsSingleMap(matchData))
+            {
+                Console.WriteLine("[Brics] [Mix] Configuracao recusada: este plugin suporta apenas partidas de um mapa (num_maps=1, maplist com um mapa).");
                 return null;
             }
 
@@ -216,6 +229,7 @@ public class MatchManager : IMatchManager
             _currentMix = new MixState
             {
                 MatchId = matchConfig.MatchId,
+                ServerId = _serverId,
                 Configuration = matchConfig,
                 CreatedAt = DateTime.Now,
                 IsStarted = false,
@@ -409,6 +423,13 @@ public class MatchManager : IMatchManager
             var state = JsonSerializer.Deserialize<MixState>(json);
             if (state == null || state.Configuration == null)
                 return false;
+
+            if (!RoomClosePayload.IsValidId(state.MatchId) || !RoomClosePayload.IsValidId(state.ServerId) ||
+                state.MatchId != state.Configuration.MatchId || !RoomClosePayload.IsSingleMap(state.Configuration))
+            {
+                Console.WriteLine("[Brics] [Mix] Estado salvo sem identidade valida ou com varios mapas; nao restaurado. Recarregue a partida pelo GET.");
+                return false;
+            }
 
             _currentMix = state;
             Console.WriteLine($"[Brics] [Mix] Estado do MIX restaurado: partida #{state.MatchId}");
