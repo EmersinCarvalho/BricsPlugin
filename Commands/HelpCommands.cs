@@ -40,6 +40,7 @@ public class HelpCommands
 
             if (cargoId == 6)
             {
+                player.PrintToChat($" {ChatColors.Gold}!ti{ChatColors.Default}               -> {ChatColors.Gold}[Admin]{ChatColors.Default} Ver todos os comandos do cargo 6");
                 player.PrintToChat($" {ChatColors.Gold}!addserver <id>{ChatColors.Default} -> {ChatColors.Gold}[Admin]{ChatColors.Default} Selecionar o servidor MIX desta instancia");
                 player.PrintToChat($" {ChatColors.Gold}!fecharsala{ChatColors.Default}  -> {ChatColors.Gold}[Admin]{ChatColors.Default} Testar fechamento real da sala no site (partida continua)");
                 player.PrintToChat($" {ChatColors.Gold}!start{ChatColors.Default}       -> {ChatColors.Gold}[Admin]{ChatColors.Default} Forcar inicio da partida");

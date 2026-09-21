@@ -331,6 +331,7 @@ public class Brics : BasePlugin
             mapCommands,
             cargoCommands,
             new ServerSelectionCommands(_matchManager, _cargoManager, _serverSelectionStore ?? new ServerSelectionStore()),
+            new TiCommands(_cargoManager),
             new FaltaCommands(_matchManager),
             new StartCommands(_matchManager, _cargoManager),
             new HelpCommands(_cargoManager),

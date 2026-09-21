@@ -10,6 +10,7 @@ public class ChatCommandRouter
     private readonly MapCommands? _mapCommands;
     private readonly CargoCommands? _cargoCommands;
     private readonly ServerSelectionCommands? _serverSelectionCommands;
+    private readonly TiCommands? _tiCommands;
     private readonly FaltaCommands? _faltaCommands;
     private readonly StartCommands? _startCommands;
     private readonly HelpCommands? _helpCommands;
@@ -28,6 +29,7 @@ public class ChatCommandRouter
         MapCommands? mapCommands,
         CargoCommands? cargoCommands,
         ServerSelectionCommands? serverSelectionCommands,
+        TiCommands? tiCommands,
         FaltaCommands? faltaCommands,
         StartCommands? startCommands,
         HelpCommands? helpCommands,
@@ -45,6 +47,7 @@ public class ChatCommandRouter
         _mapCommands = mapCommands;
         _cargoCommands = cargoCommands;
         _serverSelectionCommands = serverSelectionCommands;
+        _tiCommands = tiCommands;
         _faltaCommands = faltaCommands;
         _startCommands = startCommands;
         _helpCommands = helpCommands;
@@ -80,6 +83,10 @@ public class ChatCommandRouter
         var serverSelectionResult = _serverSelectionCommands?.Process(player, mensagem) ?? HookResult.Continue;
         if (serverSelectionResult == HookResult.Handled)
             return serverSelectionResult;
+
+        var tiResult = _tiCommands?.Process(player, mensagem) ?? HookResult.Continue;
+        if (tiResult == HookResult.Handled)
+            return tiResult;
 
         var faltaResult = _faltaCommands?.ProcessFaltaCommand(player, mensagem) ?? HookResult.Continue;
         if (faltaResult == HookResult.Handled)

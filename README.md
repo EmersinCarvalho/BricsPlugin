@@ -108,6 +108,7 @@ recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 - `!falta` / `!missing` - Mostra quem ainda não conectou
 - `!start` - Força administrativamente o início de uma partida já carregada
 - `!addserver <id>` - Cargo 6 seleciona e salva o servidor MIX desta instância
+- `!ti` - Cargo 6 mostra todos os seus comandos administrativos
 
 ### Comandos de Chat (Jogadores)
 - `!vips` - Atualiza seu cargo após compra VIP no site
