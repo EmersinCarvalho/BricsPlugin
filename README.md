@@ -9,11 +9,12 @@ Sistema modular de boas-vindas, cargos VIP, gerenciamento de permissões e **Sis
 ## 🎯 Funcionalidades
 
 ### Sistema MIX Automático 🎮
-- ✅ **Partidas automáticas** - Jogadores digitam !mix e quando todos estão prontos, partida começa
+- ✅ **Partidas automáticas** - A partida começa quando os 10 jogadores da API terminam de conectar
 - ✅ **Integração com API** - Configuração de times, mapas e CVARs automática
-- ✅ **Contador de ready** - Mostra quantos jogadores já estão prontos (X/10)
-- ✅ **Lista de faltantes** - Comando !falta mostra quem ainda não deu ready
-- ✅ **Mudança automática de mapa** - Quando todos prontos, muda para o mapa configurado
+- ✅ **Monitoramento contínuo** - Consulta a API a cada 10 segundos durante a espera e troca automaticamente se surgir outro `matchid`
+- ✅ **Contador de conectados** - Mostra quantos jogadores da partida estão presentes (X/10)
+- ✅ **Lista de faltantes** - Comando !falta mostra quem ainda não conectou
+- ✅ **Mudança automática de mapa** - Quando todos conectam, muda para o mapa configurado
 - ✅ **Aplicação de CVARs** - Hostname, regras e configurações aplicadas automaticamente
 
 ### Sistema de Boas-Vindas
@@ -76,7 +77,6 @@ Edite `Cvars/BricsCvars.cs` antes de compilar:
 ```csharp
 public const bool Enabled = true;
 public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
-public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-1";
 public const int MinPlayersReady = 10;
 ```
 
@@ -97,7 +97,7 @@ recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 - **ApiToken**: Token de autenticação da API de cargos
 
 #### Sistema MIX
-- **MatchApiUrl**: URL da API de partidas (obrigatório para MIX)
+- **Servidor MIX**: selecionado dentro do jogo com `!addserver <id>` pelo cargo 6
 - **MatchApiToken**: Token de autenticação da API de partidas (opcional)
 
 **Nota**: O sistema busca automaticamente a partida atual via endpoint `/sala/partida-atual`
@@ -105,8 +105,9 @@ recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 ## 🎮 Comandos
 
 ### Comandos do Sistema MIX (Chat)
-- `!mix` - Marca jogador como pronto para a partida
-- `!falta` / `!missing` - Mostra quem ainda não deu ready
+- `!falta` / `!missing` - Mostra quem ainda não conectou
+- `!start` - Força administrativamente o início de uma partida já carregada
+- `!addserver <id>` - Cargo 6 seleciona e salva o servidor MIX desta instância
 
 ### Comandos de Chat (Jogadores)
 - `!vips` - Atualiza seu cargo após compra VIP no site
@@ -183,7 +184,7 @@ Visite nosso site e faça login com sua conta Steam.
 
 ## � Sistema MIX Automático
 
-O Sistema MIX permite que partidas competitivas comecem automaticamente quando todos os jogadores estão prontos.
+O Sistema MIX inicia automaticamente quando todos os jogadores definidos pela API estão conectados.
 
 ### Como Funciona:
 
@@ -201,27 +202,25 @@ O Sistema MIX permite que partidas competitivas comecem automaticamente quando t
 
 3. **Jogadores no servidor:**
    - Servidor pode estar em qualquer mapa
-   - Cada jogador digita `!mix` quando estiver pronto
-   - Sistema mostra progresso: "3/10 prontos"
+   - Basta cada jogador entrar normalmente; não existe etapa de ready
+   - Sistema mostra progresso: "3/10 conectados"
    - Sistema mostra quem falta: "Aguardando: nD, mat, rMn..."
-   - Quando todos os 10 digitarem `!mix`, partida começa automaticamente!
+   - Quando os 10 jogadores estiverem conectados, o mapa da API é carregado automaticamente
+   - Após a troca, a pré-faca exige que todos permaneçam conectados por alguns segundos antes de iniciar
 
 ### Exemplo Prático:
 
 ```
-Jogador 1: !mix
-[Mix] nD está pronto! (1/10)
+[Mix] Jogadores conectados: 1/10
 [Mix] Aguardando: mat, rMn, Kas, ☛Lapiz da Silva☚, Xurupita, GN10, DaN, ๋Noveli, BLACK SPERM
 
-Jogador 2: !mix
-[Mix] mat está pronto! (2/10)
+[Mix] Jogadores conectados: 2/10
 [Mix] Aguardando: rMn, Kas, ☛Lapiz da Silva☚, Xurupita, GN10, DaN, ๋Noveli, BLACK SPERM
 
-... (continua até o 10º jogador) ...
+... (continua até o 10º jogador conectar) ...
 
-Jogador 10: !mix
-[Mix] BLACK SPERM está pronto! (10/10)
-[Mix] Todos prontos! Iniciando partida...
+[Mix] Jogadores conectados: 10/10
+[Mix] Todos conectados! Preparando a partida...
 [Mix] Partida: ☛Lapiz da Silva☚ vs BLACK SPERM
 
 (3 segundos depois o servidor muda para o mapa configurado)
@@ -229,8 +228,8 @@ Jogador 10: !mix
 
 ### Comandos:
 
-- **!mix** - Marca como pronto
-- **!falta** ou **!missing** - Ver quem ainda não está pronto
+- **!falta** ou **!missing** - Ver quem ainda não conectou
+- **!start** - Forçar o início (administrador)
 
 ### O que Acontece Automaticamente:
 
@@ -242,8 +241,8 @@ Jogador 10: !mix
 ### Benefícios:
 
 - ⚡ **Início rápido** - Sem comandos de admin necessários
-- 👥 **Democrático** - Todos precisam estar prontos
-- 📊 **Transparente** - Mostra quem está pronto e quem falta
+- 👥 **Direto** - Entrar no servidor já contabiliza o jogador
+- 📊 **Transparente** - Mostra quem está conectado e quem falta
 - 🔄 **Automático** - Nenhuma intervenção manual necessária
 
 Veja [SISTEMA-MIX.md](SISTEMA-MIX.md) para documentação completa.

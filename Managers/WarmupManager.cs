@@ -155,7 +155,7 @@ public class WarmupManager : IWarmupManager
     /// </summary>
     private void PrintWarmupReminder()
     {
-        Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} Modo Aquecimento! Digite {ChatColors.Green}!mix{ChatColors.Default} quando estiver pronto.");
+        Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} Modo Aquecimento! A partida inicia quando todos estiverem conectados.");
 
         if (_matchManager != null)
         {

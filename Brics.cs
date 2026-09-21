@@ -85,6 +85,7 @@ public class Brics : BasePlugin
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
     private RoomCloseManager? _roomCloseManager;
+    private ServerSelectionStore? _serverSelectionStore;
     private string? _currentMapName;
 
     // Commands
@@ -103,7 +104,7 @@ public class Brics : BasePlugin
         // Inicializa os Managers
         InitializeManagers();
         _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager);
-        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager);
+        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager, _matchManager);
         _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager);
 
         // Inicializa os Commands
@@ -135,10 +136,12 @@ public class Brics : BasePlugin
         if (_matchManager != null)
         {
             Console.WriteLine($"[Brics] Sistema MIX: ATIVO");
-            Console.WriteLine($"[Brics] Endpoint: {Config.MatchApiUrl}");
+            Console.WriteLine(Config.ServerId > 0
+                ? $"[Brics] Servidor MIX selecionado: #{Config.ServerId} | Endpoint: {Config.MatchApiUrl}"
+                : "[Brics] Servidor MIX nao selecionado. Use !addserver <numero> com cargo 6.");
             Console.WriteLine($"[Brics] Jogadores necessários: {Config.MinPlayersReady}");
-            Console.WriteLine($"[Brics] Comando: !mix (jogadores prontos)");
-            Console.WriteLine($"[Brics] Comando: !falta (ver quem falta)");
+            Console.WriteLine($"[Brics] Inicio automatico por jogadores conectados: ATIVO");
+            Console.WriteLine($"[Brics] Comando: !falta (ver quem falta conectar)");
         }
         else
         {
@@ -159,6 +162,26 @@ public class Brics : BasePlugin
     private void LoadEmbeddedConfig()
     {
         Config = BricsCvars.CreateConfig();
+        try
+        {
+            _serverSelectionStore = new ServerSelectionStore();
+            var persistedServerId = _serverSelectionStore.Load();
+            if (persistedServerId.HasValue)
+            {
+                Config.ServerId = persistedServerId.Value;
+                Config.MatchApiUrl = $"{Config.BackendBaseUrl.TrimEnd('/')}/sala/partida-id-{Config.ServerId}";
+                Console.WriteLine($"[Brics] [Server] Selecao restaurada: servidor #{Config.ServerId} (porta {_serverSelectionStore.InstancePort})");
+            }
+            else if (Config.ServerId <= 0)
+            {
+                Config.MatchApiUrl = string.Empty;
+                Console.WriteLine($"[Brics] [Server] Nenhum servidor selecionado para a porta {_serverSelectionStore.InstancePort}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Brics] [Server] Falha ao inicializar persistencia da selecao: {ex.Message}");
+        }
         Console.WriteLine("[Brics] Configuração interna carregada de Cvars/BricsCvars.cs");
     }
 
@@ -205,9 +228,9 @@ public class Brics : BasePlugin
         Console.WriteLine($"[Brics] [Init] DemoManager inicializado: {(Config.DemoEnabled ? "ativo" : "inativo")}");
 
         // Match Manager (MIX System)
-        if (!string.IsNullOrWhiteSpace(Config.MatchApiUrl))
+        if (!string.IsNullOrWhiteSpace(Config.BackendBaseUrl))
         {
-            _matchManager = new MatchManager(this, Config.MatchApiUrl, Config.MatchApiToken, Config.MinPlayersReady, Config.ServerId);
+            _matchManager = new MatchManager(this, Config.BackendBaseUrl, Config.MatchApiToken, Config.MinPlayersReady, Config.ServerId);
             Console.WriteLine($"[Brics] [Init] ✓ MatchManager inicializado");
             Console.WriteLine($"[Brics] [Init] API MIX: {Config.MatchApiUrl}");
             Console.WriteLine($"[Brics] [Init] Jogadores necessários: {Config.MinPlayersReady}");
@@ -247,6 +270,24 @@ public class Brics : BasePlugin
                 {
                     if (_beforeKnifeRoundManager != null && _knifeRoundManager != null)
                         _beforeKnifeRoundManager.PrepareAndStart(config, _knifeRoundManager.StartKnifeRound);
+                });
+
+                readyMatchManager.SetOnMatchReplacementCallback((previousMatchId, newMatchId) =>
+                {
+                    if (_rankStatsManager?.IsTracking == true)
+                    {
+                        Console.WriteLine("[Brics] [Ranks] Enviando estatisticas parciais antes de substituir a partida");
+                        _ = _rankStatsManager.FinishAndSendAsync();
+                    }
+
+                    MatchResetManager.ResetToInitialState(
+                        _matchManager,
+                        _warmupManager,
+                        _knifeRoundManager,
+                        _matchRoundLiveManager,
+                        $"Nova partida #{newMatchId} substituiu a partida #{previousMatchId}",
+                        announce: false,
+                        demoFinalizationTimeout: TimeSpan.FromSeconds(10));
                 });
             }
         }
@@ -289,7 +330,7 @@ public class Brics : BasePlugin
             _skinManager,
             mapCommands,
             cargoCommands,
-            new MixCommands(_matchManager),
+            new ServerSelectionCommands(_matchManager, _cargoManager, _serverSelectionStore ?? new ServerSelectionStore()),
             new FaltaCommands(_matchManager),
             new StartCommands(_matchManager, _cargoManager),
             new HelpCommands(_cargoManager),
@@ -464,7 +505,7 @@ public class Brics : BasePlugin
             }
             payload = new RoomClosePayload(matchId, serverId);
         }
-        Console.WriteLine($"[Brics] [RoomClose] DLL carregada: {ModulePath}; servidor configurado={Config.ServerId}");
+        Console.WriteLine($"[Brics] [RoomClose] DLL carregada: {ModulePath}; servidor configurado={_matchManager?.SelectedServerId ?? 0}");
         _ = Task.Run(async () =>
         {
             try
@@ -697,6 +738,7 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Descarregando plugin...");
         Console.WriteLine("[Brics] ========================================");
+        _matchManager?.StopMatchSearch();
         _demoManager?.StopDemo("plugin descarregado");
         _gameEventManager?.Stop();
         if (_roomCloseManager != null)

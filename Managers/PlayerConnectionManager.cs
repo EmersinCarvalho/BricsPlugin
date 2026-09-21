@@ -9,17 +9,20 @@ public class PlayerConnectionManager
     private readonly IWelcomeManager? _welcomeManager;
     private readonly ICargoManager? _cargoManager;
     private readonly IWarmupManager? _warmupManager;
+    private readonly IMatchManager? _matchManager;
 
     public PlayerConnectionManager(
         BasePlugin plugin,
         IWelcomeManager? welcomeManager,
         ICargoManager? cargoManager,
-        IWarmupManager? warmupManager)
+        IWarmupManager? warmupManager,
+        IMatchManager? matchManager)
     {
         _plugin = plugin;
         _welcomeManager = welcomeManager;
         _cargoManager = cargoManager;
         _warmupManager = warmupManager;
+        _matchManager = matchManager;
     }
 
     public void OnClientConnected(int playerSlot)
@@ -57,11 +60,15 @@ public class PlayerConnectionManager
             return HookResult.Continue;
 
         Console.WriteLine($"[Brics] PlayerConnectFull: {player.PlayerName}");
+        _ = _matchManager?.RefreshConnectedPlayers();
         return HookResult.Continue;
     }
 
     public void OnClientDisconnect(int playerSlot)
     {
+        // No proximo tick o cliente ja saiu da lista usada na reconciliacao.
+        _plugin.AddTimer(0.1f, () => _ = _matchManager?.RefreshConnectedPlayers());
+
         var player = Utilities.GetPlayerFromSlot(playerSlot);
         if (player == null || !player.IsValid || player.IsBot)
             return;

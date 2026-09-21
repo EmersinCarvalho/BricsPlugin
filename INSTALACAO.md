@@ -9,7 +9,6 @@ Antes de compilar, ajuste as URLs, tokens e opções necessárias:
 
 ```csharp
 public const string ApiUrl = "https://api.mixcs2.pt/api/cargos";
-public const string MatchApiUrl = "https://api.mixcs2.pt/sala/partida-id-1";
 public const int MinPlayersReady = 10;
 ```
 
@@ -20,6 +19,9 @@ dotnet build Brics.csproj -c Release
 ```
 
 Qualquer alteração exige uma nova compilação e a substituição da DLL instalada.
+
+O servidor MIX não exige recompilação. Após instalar, entre com cargo 6 e use
+`!addserver <id>` uma vez. A escolha fica persistida separadamente por porta.
 
 ## Instalação no servidor CS2
 

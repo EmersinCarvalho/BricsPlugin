@@ -37,7 +37,7 @@ public sealed class FecharSalaCommands
         var payload = RoomClosePayload.CaptureLoaded(_matchManager?.GetCurrentMix());
         if (payload == null || _roomCloseManager == null)
         {
-            player.PrintToChat($" {ChatColors.Red}[BRICS]{ChatColors.Default} Nenhuma sala valida carregada. Use !mix para carregar a partida antes do teste.");
+            player.PrintToChat($" {ChatColors.Red}[BRICS]{ChatColors.Default} Nenhuma sala valida carregada. Aguarde a partida ser carregada pela API.");
             return HookResult.Handled;
         }
 

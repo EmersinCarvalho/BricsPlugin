@@ -14,6 +14,7 @@ public interface IBeforeKnifeRoundManager
 
 public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
 {
+    private const int StableConnectionSeconds = 3;
     private readonly BasePlugin _plugin;
     private readonly IWarmupManager? _warmupManager;
     private int _preparationGeneration;
@@ -38,14 +39,11 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         GameplayBotManager.ConfigureNoGameplayBots("pre-faca");
         EndDeathmatch();
         StartWaitingWarmup();
-        MovePlayersToKnifeTeams(config);
-        MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
-
         var requiredPlayers = GetRequiredPlayerIds(config);
         var connectedCount = CountConnectedMatchPlayers(requiredPlayers);
         Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Aguardando jogadores para a faca: {ChatColors.Green}{connectedCount}/{requiredPlayers.Count}{ChatColors.Default}.");
 
-        WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0);
+        WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0, 0);
     }
 
     private void WaitForAllPlayers(
@@ -53,18 +51,26 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         HashSet<string> requiredPlayers,
         Action<MatchApiResponse> startKnifeRound,
         int generation,
-        int elapsedSeconds)
+        int elapsedSeconds,
+        int stableSeconds)
     {
         if (generation != _preparationGeneration)
             return;
-
-        MovePlayersToKnifeTeams(config);
-        MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
 
         var connectedCount = CountConnectedMatchPlayers(requiredPlayers);
         if (connectedCount >= requiredPlayers.Count || _forcedGeneration == generation)
         {
             var wasForced = _forcedGeneration == generation;
+            if (!wasForced && stableSeconds < StableConnectionSeconds)
+            {
+                if (stableSeconds == 0)
+                    Console.WriteLine($"[Brics] [BeforeKnife] Todos conectados; aguardando {StableConnectionSeconds}s de estabilidade antes da faca.");
+
+                _plugin.AddTimer(1.0f, () =>
+                    WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, elapsedSeconds + 1, stableSeconds + 1));
+                return;
+            }
+
             _isWaitingForPlayers = false;
 
             Console.WriteLine($"[Brics] [BeforeKnife] Iniciando faca ({connectedCount}/{requiredPlayers.Count}, forcado={wasForced}).");
@@ -74,6 +80,9 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
             Server.ExecuteCommand("mp_ignore_round_win_conditions 0");
             Server.ExecuteCommand("mp_warmup_pausetimer 0");
             Server.ExecuteCommand("mp_warmup_end");
+
+            MovePlayersToKnifeTeams(config);
+            MatchTeamGuard.Enforce(config, team1IsCT: true, "BeforeKnife");
 
             // Mesma espera usada pelo !rr antes de StartKnifeRound.
             _plugin.AddTimer(1.0f, () =>
@@ -86,7 +95,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
                 {
                     _isWaitingForPlayers = true;
                     StartWaitingWarmup();
-                    WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0);
+                    WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0, 0);
                     return;
                 }
 
@@ -104,7 +113,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         }
 
         _plugin.AddTimer(1.0f, () =>
-            WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, elapsedSeconds + 1));
+            WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, elapsedSeconds + 1, 0));
     }
 
     public bool ForceStartKnifeRound()

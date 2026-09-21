@@ -15,7 +15,7 @@ public sealed record RoomClosePayload(
     public static RoomClosePayload? Capture(MixState? state) =>
         state?.IsStarted == true ? CaptureLoaded(state) : null;
 
-    // Explicit admin test can run after !mix has loaded the room, before live starts.
+    // Explicit admin test can run after the API has loaded the room, before live starts.
     public static RoomClosePayload? CaptureLoaded(MixState? state) =>
         state is { Configuration: not null } &&
         IsSingleMap(state.Configuration) && state.MatchId == state.Configuration.MatchId &&

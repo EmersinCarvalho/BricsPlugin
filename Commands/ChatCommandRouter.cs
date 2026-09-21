@@ -9,7 +9,7 @@ public class ChatCommandRouter
     private readonly ISkinManager? _skinManager;
     private readonly MapCommands? _mapCommands;
     private readonly CargoCommands? _cargoCommands;
-    private readonly MixCommands? _mixCommands;
+    private readonly ServerSelectionCommands? _serverSelectionCommands;
     private readonly FaltaCommands? _faltaCommands;
     private readonly StartCommands? _startCommands;
     private readonly HelpCommands? _helpCommands;
@@ -27,7 +27,7 @@ public class ChatCommandRouter
         ISkinManager? skinManager,
         MapCommands? mapCommands,
         CargoCommands? cargoCommands,
-        MixCommands? mixCommands,
+        ServerSelectionCommands? serverSelectionCommands,
         FaltaCommands? faltaCommands,
         StartCommands? startCommands,
         HelpCommands? helpCommands,
@@ -44,7 +44,7 @@ public class ChatCommandRouter
         _skinManager = skinManager;
         _mapCommands = mapCommands;
         _cargoCommands = cargoCommands;
-        _mixCommands = mixCommands;
+        _serverSelectionCommands = serverSelectionCommands;
         _faltaCommands = faltaCommands;
         _startCommands = startCommands;
         _helpCommands = helpCommands;
@@ -77,9 +77,9 @@ public class ChatCommandRouter
         if (cargoResult == HookResult.Handled)
             return cargoResult;
 
-        var mixResult = _mixCommands?.ProcessMixCommand(player, mensagem) ?? HookResult.Continue;
-        if (mixResult == HookResult.Handled)
-            return mixResult;
+        var serverSelectionResult = _serverSelectionCommands?.Process(player, mensagem) ?? HookResult.Continue;
+        if (serverSelectionResult == HookResult.Handled)
+            return serverSelectionResult;
 
         var faltaResult = _faltaCommands?.ProcessFaltaCommand(player, mensagem) ?? HookResult.Continue;
         if (faltaResult == HookResult.Handled)

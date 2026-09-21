@@ -21,8 +21,12 @@ public static class BricsCvars
     // GET and room-close POST share the backend and registered server identity.
     public static string BackendBaseUrl => Environment.GetEnvironmentVariable("BRICS_BACKEND_BASE_URL") ?? "https://api.mixcs2.pt";
     public static long ServerId => Environment.GetEnvironmentVariable("BRICS_SERVER_ID") is { } value
-        ? (long.TryParse(value, out var id) ? id : 0) : 2;
-    public static string MatchApiUrl => $"{BackendBaseUrl.TrimEnd('/')}/sala/partida-id-{ServerId}";
+        ? (long.TryParse(value, out var id) ? id : 0) : 0;
+    public static string MatchApiUrl => BuildMatchApiUrl(ServerId);
+
+    public static string BuildMatchApiUrl(long serverId) => serverId > 0
+        ? $"{BackendBaseUrl.TrimEnd('/')}/sala/partida-id-{serverId}"
+        : string.Empty;
     // Mesmo valor de BRICS_ROOM_CLOSE_API_TOKEN no backend. Altere e recompile a DLL.
     public const string RoomCloseApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const string MatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";

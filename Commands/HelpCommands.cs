@@ -25,8 +25,7 @@ public class HelpCommands
             return HookResult.Continue;
 
         player.PrintToChat($" {ChatColors.Green}[BRICS]{ChatColors.Default} --- Comandos disponiveis ---");
-        player.PrintToChat($" {ChatColors.Green}!mix{ChatColors.Default}         -> Marcar-se como pronto para iniciar o MIX");
-        player.PrintToChat($" {ChatColors.Green}!falta{ChatColors.Default}       -> Ver quem ainda nao deu ready");
+        player.PrintToChat($" {ChatColors.Green}!falta{ChatColors.Default}       -> Ver quem ainda nao conectou");
         player.PrintToChat($" {ChatColors.Green}!atualizar{ChatColors.Default}   -> Atualizar seu cargo/vip no servidor");
         player.PrintToChat($" {ChatColors.Green}!ws{ChatColors.Default}          -> Atualizar suas skins no servidor");
 
@@ -41,6 +40,7 @@ public class HelpCommands
 
             if (cargoId == 6)
             {
+                player.PrintToChat($" {ChatColors.Gold}!addserver <id>{ChatColors.Default} -> {ChatColors.Gold}[Admin]{ChatColors.Default} Selecionar o servidor MIX desta instancia");
                 player.PrintToChat($" {ChatColors.Gold}!fecharsala{ChatColors.Default}  -> {ChatColors.Gold}[Admin]{ChatColors.Default} Testar fechamento real da sala no site (partida continua)");
                 player.PrintToChat($" {ChatColors.Gold}!start{ChatColors.Default}       -> {ChatColors.Gold}[Admin]{ChatColors.Default} Forcar inicio da partida");
                 player.PrintToChat($" {ChatColors.Gold}!cancelar{ChatColors.Default}    -> {ChatColors.Gold}[Admin]{ChatColors.Default} Cancelar partida e voltar ao aquecimento");

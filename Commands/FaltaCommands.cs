@@ -46,15 +46,15 @@ public class FaltaCommands
         var missing = _matchManager.GetMissingPlayers();
         if (missing.Count == 0)
         {
-            player.PrintToChat($" {ChatColors.Green}[Mix]{ChatColors.Default} Todos os jogadores estao prontos!");
+            player.PrintToChat($" {ChatColors.Green}[Mix]{ChatColors.Default} Todos os jogadores estao conectados!");
         }
         else
         {
             var totalPlayers = currentMix.Configuration!.Team1.Players.Count +
                                currentMix.Configuration!.Team2.Players.Count;
-            var readyCount = totalPlayers - missing.Count;
+            var readyCount = currentMix.PlayersReady.Count;
 
-            player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Prontos: {readyCount}/{totalPlayers}");
+            player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Conectados: {readyCount}/{totalPlayers}");
             player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Aguardando: {string.Join(", ", missing)}");
         }
 

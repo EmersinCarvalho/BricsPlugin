@@ -30,7 +30,7 @@ public class MatchMapFlowManager
                 return;
             }
 
-            Console.WriteLine("[Brics] [Mix] Estado restaurado. Iniciando mata-mata ate todos usarem !mix.");
+            Console.WriteLine("[Brics] [Mix] Estado restaurado. Aguardando os jogadores da partida.");
         }
 
         if (!string.Equals(mapName, WarmupMap, StringComparison.OrdinalIgnoreCase))
@@ -42,6 +42,7 @@ public class MatchMapFlowManager
             return;
         }
 
+        _matchManager?.StartMatchSearch();
         _plugin.AddTimer(3.0f, () => _warmupManager?.StartWarmup());
     }
 }

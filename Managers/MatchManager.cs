@@ -1,6 +1,7 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
+using CounterStrikeSharp.API.Modules.Timers;
 using System.Text.Json;
 using Brics.Models;
 
@@ -14,7 +15,11 @@ public interface IMatchManager
 {
     Task<MatchApiResponse?> LoadCurrentMatchFromApi();
     MixState? GetCurrentMix();
-    Task<bool> PlayerReadyMix(CCSPlayerController player);
+    void StartMatchSearch();
+    void StopMatchSearch();
+    bool SelectServer(long serverId);
+    long SelectedServerId { get; }
+    Task RefreshConnectedPlayers();
     bool TryLoadSavedMixState();
     void ContinueStartedMatchAfterMapLoad();
     void ClearSavedMixState();
@@ -32,20 +37,30 @@ public interface IMatchManager
 public class MatchManager : IMatchManager
 {
     private readonly BasePlugin _plugin;
-    private readonly string _apiUrl;
+    private readonly string _backendBaseUrl;
+    private string _apiUrl;
     private readonly string _apiToken;
     private readonly int _minPlayersReady;
-    private readonly long _serverId;
+    private long _serverId;
     private MixState? _currentMix;
     private readonly HttpClient _httpClient;
+    private readonly SemaphoreSlim _matchLoadGate = new(1, 1);
     private Action<MatchApiResponse>? _onMatchReadyCallback;
+    private Action<long, long>? _onMatchReplacementCallback;
     private string? _currentMapName;
+    private bool _automaticStartScheduled;
+    private bool _replacementScheduled;
+    private int _stateGeneration;
+    private CounterStrikeSharp.API.Modules.Timers.Timer? _matchSearchTimer;
     private string MixStatePath => Path.Combine(_plugin.ModuleDirectory, "match_state.json");
 
-    public MatchManager(BasePlugin plugin, string apiUrl, string apiToken, int minPlayersReady = 10, long serverId = 0)
+    public long SelectedServerId => _serverId;
+
+    public MatchManager(BasePlugin plugin, string backendBaseUrl, string apiToken, int minPlayersReady = 10, long serverId = 0)
     {
         _plugin = plugin;
-        _apiUrl = apiUrl;
+        _backendBaseUrl = backendBaseUrl.TrimEnd('/');
+        _apiUrl = BuildMatchApiUrl(serverId);
         _apiToken = apiToken;
         _minPlayersReady = minPlayersReady;
         _serverId = serverId;
@@ -66,27 +81,56 @@ public class MatchManager : IMatchManager
         _onMatchReadyCallback = callback;
     }
 
+    public void SetOnMatchReplacementCallback(Action<long, long> callback)
+    {
+        _onMatchReplacementCallback = callback;
+    }
+
     public void SetCurrentMap(string mapName)
     {
         _currentMapName = mapName;
     }
+
+    public bool SelectServer(long serverId)
+    {
+        if (!RoomClosePayload.IsValidId(serverId) || _currentMix?.IsStarted == true)
+            return false;
+
+        if (_serverId == serverId)
+        {
+            StartMatchSearch();
+            return true;
+        }
+
+        ResetMix();
+        _serverId = serverId;
+        _apiUrl = BuildMatchApiUrl(serverId);
+        Console.WriteLine($"[Brics] [Server] Endpoint MIX alterado para {_apiUrl}");
+        StartMatchSearch();
+        return true;
+    }
+
+    private string BuildMatchApiUrl(long serverId) => RoomClosePayload.IsValidId(serverId)
+        ? $"{_backendBaseUrl}/sala/partida-id-{serverId}"
+        : string.Empty;
 
     /// <summary>
     /// Carrega dados da partida atual/ativa da API
     /// </summary>
     public async Task<MatchApiResponse?> LoadCurrentMatchFromApi()
     {
-        if (string.IsNullOrWhiteSpace(_apiUrl))
+        var apiUrl = _apiUrl;
+        if (!RoomClosePayload.IsValidId(_serverId) || string.IsNullOrWhiteSpace(apiUrl))
         {
-            Console.WriteLine("[Brics] [Mix] Erro: match_api_url não configurada");
+            Console.WriteLine("[Brics] [Mix] Nenhum servidor selecionado. Use !addserver <numero>.");
             return null;
         }
 
         try
         {
-            Console.WriteLine($"[Brics] [Mix] Buscando partida em: {_apiUrl}");
+            Console.WriteLine($"[Brics] [Mix] Buscando partida em: {apiUrl}");
 
-            var response = await GetMatchApiResponse();
+            var response = await GetMatchApiResponse(apiUrl);
             
             if (!response.IsSuccessStatusCode)
             {
@@ -130,13 +174,13 @@ public class MatchManager : IMatchManager
         }
     }
 
-    private async Task<HttpResponseMessage> GetMatchApiResponse()
+    private async Task<HttpResponseMessage> GetMatchApiResponse(string apiUrl)
     {
         try
         {
-            return await _httpClient.GetAsync(_apiUrl);
+            return await _httpClient.GetAsync(apiUrl);
         }
-        catch (HttpRequestException ex) when (IsSslError(ex) && TryBuildHttpFallbackUrl(_apiUrl, out var fallbackUrl))
+        catch (HttpRequestException ex) when (IsSslError(ex) && TryBuildHttpFallbackUrl(apiUrl, out var fallbackUrl))
         {
             Console.WriteLine($"[Brics] [Mix] Falha SSL em HTTPS: {ex.Message}");
             if (ex.InnerException != null)
@@ -200,115 +244,181 @@ public class MatchManager : IMatchManager
     }
 
     /// <summary>
-    /// Processa quando um jogador dá !mix
+    /// Procura imediatamente e repete a cada 10 segundos durante a espera dos
+    /// jogadores. Alem de encontrar salas, detecta a troca do matchid na API.
     /// </summary>
-    public async Task<bool> PlayerReadyMix(CCSPlayerController player)
+    public void StartMatchSearch()
     {
-        var steamId = player.SteamID.ToString();
-
-        // Carrega configuração se ainda não carregou
-        if (_currentMix == null)
+        if (!RoomClosePayload.IsValidId(_serverId))
         {
-            if (player != null && player.IsValid)
-                player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Carregando configuração da partida...");
-
-            var matchConfig = await LoadCurrentMatchFromApi();
-
-            if (matchConfig == null)
-            {
-                var apiEndpoint = GetApiEndpointPreview(_apiUrl);
-                Server.NextFrame(() =>
-                {
-                    if (player != null && player.IsValid)
-                        player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Nenhuma partida encontrada em {apiEndpoint}");
-                });
-                Console.WriteLine("[Brics] [Mix] Falha ao carregar configuração da partida");
-                return false;
-            }
-
-            _currentMix = new MixState
-            {
-                MatchId = matchConfig.MatchId,
-                ServerId = _serverId,
-                Configuration = matchConfig,
-                CreatedAt = DateTime.Now,
-                IsStarted = false,
-                HasChangedToMatchMap = false
-            };
-
-            Console.WriteLine($"[Brics] [Mix] MIX iniciado para partida #{matchConfig.MatchId}");
-
-            // Volta para a thread principal para processar o ready
-            Server.NextFrame(() =>
-            {
-                Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Partida carregada: {matchConfig.Team1.Name} vs {matchConfig.Team2.Name}");
-                DoPlayerReady(player, steamId);
-            });
-            return true;
+            StopMatchSearch();
+            Console.WriteLine("[Brics] [Mix] Monitoramento aguardando selecao via !addserver <numero>");
+            return;
         }
 
-        // Configuração já carregada — processa diretamente (já estamos na thread principal)
-        DoPlayerReady(player, steamId);
-        return true;
+        if (_currentMix?.IsStarted == true)
+        {
+            StopMatchSearch();
+            return;
+        }
+
+        if (_matchSearchTimer != null)
+        {
+            Server.NextFrame(SynchronizeConnectedPlayers);
+            return;
+        }
+
+        Console.WriteLine("[Brics] [Mix] Monitoramento automatico iniciado (intervalo: 10 segundos)");
+        _ = CheckForMatchUpdate();
+        _matchSearchTimer = _plugin.AddTimer(10.0f, PollForMatch, TimerFlags.REPEAT);
+        Server.NextFrame(SynchronizeConnectedPlayers);
+    }
+
+    public void StopMatchSearch()
+    {
+        if (_matchSearchTimer == null)
+            return;
+
+        _matchSearchTimer.Kill();
+        _matchSearchTimer = null;
+        Console.WriteLine("[Brics] [Mix] Monitoramento automatico encerrado");
+    }
+
+    private void PollForMatch()
+    {
+        if (_currentMix?.IsStarted == true)
+        {
+            StopMatchSearch();
+            return;
+        }
+
+        Console.WriteLine("[Brics] [Mix] Procurando partida disponivel...");
+        _ = CheckForMatchUpdate();
     }
 
     /// <summary>
-    /// Processa o ready de um jogador na thread principal
+    /// Carrega a partida e sincroniza os jogadores que terminaram de conectar.
     /// </summary>
-    private void DoPlayerReady(CCSPlayerController player, string steamId)
+    public async Task RefreshConnectedPlayers()
     {
-        if (_currentMix == null || _currentMix.IsStarted)
+        if (!RoomClosePayload.IsValidId(_serverId) || _currentMix?.IsStarted == true)
             return;
 
-        // Verifica se o jogador está na lista da partida
-        if (!IsPlayerInMatch(steamId))
-        {
-            if (player != null && player.IsValid)
-                player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Você não está na lista desta partida!");
-            return;
-        }
+        if (_currentMix == null)
+            await CheckForMatchUpdate();
 
-        // Verifica se já deu ready
-        if (_currentMix.PlayersReady.Contains(steamId))
+        Server.NextFrame(SynchronizeConnectedPlayers);
+    }
+
+    private async Task CheckForMatchUpdate()
+    {
+        if (_currentMix?.IsStarted == true || _replacementScheduled)
+            return;
+
+        var generation = Volatile.Read(ref _stateGeneration);
+        // Eventos de mapa, conexoes e o polling podem ocorrer juntos. Se ja
+        // existe um GET em andamento, nao enfileire outra requisicao.
+        if (!await _matchLoadGate.WaitAsync(0))
+            return;
+        try
         {
-            if (player != null && player.IsValid)
+            var matchConfig = await LoadCurrentMatchFromApi();
+            if (matchConfig == null)
             {
-                player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Você já está pronto!");
-                ShowMissingPlayers(player);
+                Console.WriteLine($"[Brics] [Mix] Nenhuma partida encontrada em {GetApiEndpointPreview(_apiUrl)}");
+                if (_currentMix == null)
+                {
+                    Server.NextFrame(() =>
+                        Server.PrintToChatAll($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Nenhuma partida iniciada. Crie uma sala no servidor {ChatColors.Green}#{_serverId}{ChatColors.Default}."));
+                }
+                return;
             }
+
+            if (generation != Volatile.Read(ref _stateGeneration))
+                return;
+
+            if (_currentMix == null)
+            {
+                _currentMix = new MixState
+                {
+                    MatchId = matchConfig.MatchId,
+                    ServerId = _serverId,
+                    Configuration = matchConfig,
+                    CreatedAt = DateTime.Now,
+                    IsStarted = false,
+                    HasChangedToMatchMap = false
+                };
+
+                Console.WriteLine($"[Brics] [Mix] Partida #{matchConfig.MatchId} carregada; aguardando jogadores conectados");
+                Server.NextFrame(() =>
+                {
+                    Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Partida carregada: {matchConfig.Team1.Name} vs {matchConfig.Team2.Name}");
+                    SynchronizeConnectedPlayers();
+                });
+                return;
+            }
+
+            if (_currentMix.MatchId == matchConfig.MatchId)
+                return;
+
+            var previousMatchId = _currentMix.MatchId;
+            _replacementScheduled = true;
+            Console.WriteLine($"[Brics] [Mix] Nova partida detectada: #{previousMatchId} -> #{matchConfig.MatchId}");
+            Server.NextFrame(() =>
+            {
+                StopMatchSearch();
+                Server.PrintToChatAll(
+                    $" {ChatColors.Gold}[Mix]{ChatColors.Default} Nova partida {ChatColors.Green}#{matchConfig.MatchId}{ChatColors.Default} detectada. Cancelando a partida #{previousMatchId} e preparando o servidor...");
+                _onMatchReplacementCallback?.Invoke(previousMatchId, matchConfig.MatchId);
+            });
+        }
+        finally
+        {
+            _matchLoadGate.Release();
+        }
+
+    }
+
+    private void SynchronizeConnectedPlayers()
+    {
+        if (_currentMix?.Configuration == null || _currentMix.IsStarted)
             return;
-        }
 
-        // Adiciona jogador aos prontos
-        _currentMix.PlayersReady.Add(steamId);
-        var readyCount = _currentMix.PlayersReady.Count;
-        var playerName = player?.PlayerName ?? steamId;
+        var previousCount = _currentMix.PlayersReady.Count;
+        _currentMix.PlayersReady = GetConnectedMatchPlayerIds(_currentMix.Configuration);
+        var connectedCount = _currentMix.PlayersReady.Count;
 
-        Console.WriteLine($"[Brics] [Mix] {playerName} deu ready ({readyCount}/{_minPlayersReady})");
-
-        var missingPlayers = GetMissingPlayers();
-
-        if (player != null && player.IsValid)
+        if (connectedCount != previousCount)
         {
-            player.PrintToChat($" {ChatColors.Green}[Mix]{ChatColors.Default} ✓ Você está pronto! ({readyCount}/{_minPlayersReady})");
-            if (missingPlayers.Count > 0)
-                player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Aguardando: {string.Join(", ", missingPlayers)}");
+            Console.WriteLine($"[Brics] [Mix] Jogadores da partida conectados: {connectedCount}/{_minPlayersReady}");
+            Server.PrintToChatAll($" {ChatColors.Green}[Mix]{ChatColors.Default} Jogadores conectados: {connectedCount}/{_minPlayersReady}");
         }
 
-        Server.PrintToChatAll($" {ChatColors.Green}[Mix]{ChatColors.Default} {playerName} está pronto! ({readyCount}/{_minPlayersReady})");
-        if (missingPlayers.Count > 0)
-            Server.PrintToChatAll($" {ChatColors.Yellow}[Mix]{ChatColors.Default} Aguardando: {string.Join(", ", missingPlayers)}");
+        if (connectedCount >= _minPlayersReady)
+            ScheduleAutomaticStart();
+    }
 
-        // Se atingiu o mínimo, inicia a partida
-        if (readyCount >= _minPlayersReady)
-        {
-            Console.WriteLine($"[Brics] [Mix] Mínimo atingido! Iniciando partida... (ready={readyCount}, min={_minPlayersReady})");
-            _ = StartMatch();
-        }
-        else
-        {
-            Console.WriteLine($"[Brics] [Mix] Aguardando mais jogadores (ready={readyCount}, min={_minPlayersReady})");
-        }
+    private static HashSet<string> GetConnectedMatchPlayerIds(MatchApiResponse config)
+    {
+        var allowed = new HashSet<string>(config.Team1.Players.Keys, StringComparer.Ordinal);
+        allowed.UnionWith(config.Team2.Players.Keys);
+
+        return Utilities.GetPlayers().ToList()
+            .Where(player => player != null && player.IsValid && !player.IsBot)
+            .Where(player => player.Connected == PlayerConnectedState.Connected)
+            .Select(player => player.SteamID.ToString())
+            .Where(allowed.Contains)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private void ScheduleAutomaticStart()
+    {
+        if (_automaticStartScheduled || _currentMix?.IsStarted != false)
+            return;
+
+        _automaticStartScheduled = true;
+        Console.WriteLine("[Brics] [Mix] Minimo conectado atingido; inicio agendado para o proximo frame");
+        Server.NextFrame(() => StartMatch(force: false));
     }
 
     /// <summary>
@@ -328,27 +438,41 @@ public class MatchManager : IMatchManager
             return;
         }
 
-        Console.WriteLine($"[Brics] [Mix] ⚠ INÍCIO FORÇADO por administrador (ready={_currentMix.PlayersReady.Count}, min={_minPlayersReady})");
+        Console.WriteLine($"[Brics] [Mix] ⚠ INÍCIO FORÇADO por administrador (conectados={_currentMix.PlayersReady.Count}, min={_minPlayersReady})");
         
-        Server.NextFrame(() =>
-        {
-            _ = StartMatch();
-        });
+        Server.NextFrame(() => StartMatch(force: true));
 
         await Task.CompletedTask;
     }
 
     /// <summary>
-    /// Inicia o round de faca quando todos estao prontos.
+    /// Muda para o mapa competitivo quando todos estao conectados.
     /// </summary>
-    private async Task StartMatch()
+    private void StartMatch(bool force)
     {
+        _automaticStartScheduled = false;
+
         if (_currentMix == null || _currentMix.Configuration == null)
             return;
 
+        // O ultimo jogador pode sair entre o evento de conexao e este frame.
+        if (!force)
+        {
+            _currentMix.PlayersReady = GetConnectedMatchPlayerIds(_currentMix.Configuration);
+            if (_currentMix.PlayersReady.Count < _minPlayersReady)
+            {
+                Console.WriteLine($"[Brics] [Mix] Inicio cancelado: somente {_currentMix.PlayersReady.Count}/{_minPlayersReady} jogadores continuam conectados");
+                return;
+            }
+        }
+
+        if (_currentMix.IsStarted)
+            return;
+
+        StopMatchSearch();
         _currentMix.IsStarted = true;
 
-        Console.WriteLine($"[Brics] [Mix] Todos prontos na partida #{_currentMix.MatchId}. Iniciando round de faca...");
+        Console.WriteLine($"[Brics] [Mix] Todos conectados na partida #{_currentMix.MatchId}. Mudando para o mapa competitivo...");
 
         try
         {
@@ -357,7 +481,7 @@ public class MatchManager : IMatchManager
             GameplayBotManager.RemoveAllGameplayBots("inicio da partida");
             KickPlayersOutsideMatch(config);
 
-            Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Todos prontos! Iniciando round de faca...");
+            Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Todos conectados! Preparando a partida...");
 
             Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Partida: {config.Team1.Name} vs {config.Team2.Name}");
 
@@ -370,7 +494,6 @@ public class MatchManager : IMatchManager
             Console.WriteLine($"[Brics] [Mix] Erro ao iniciar round de faca: {ex.Message}");
         }
 
-        await Task.CompletedTask;
     }
 
     private void KickPlayersOutsideMatch(MatchApiResponse config)
@@ -379,7 +502,8 @@ public class MatchManager : IMatchManager
         foreach (var steamId in config.Team2.Players.Keys)
             allowedSteamIds.Add(steamId);
 
-        foreach (var player in Utilities.GetPlayers())
+        // kickid altera a colecao nativa; use um snapshot estavel.
+        foreach (var player in Utilities.GetPlayers().ToList())
         {
             if (player == null || !player.IsValid || player.IsBot)
                 continue;
@@ -424,10 +548,12 @@ public class MatchManager : IMatchManager
             if (state == null || state.Configuration == null)
                 return false;
 
-            if (!RoomClosePayload.IsValidId(state.MatchId) || !RoomClosePayload.IsValidId(state.ServerId) ||
+            if (!RoomClosePayload.IsValidId(_serverId) || !RoomClosePayload.IsValidId(state.MatchId) ||
+                !RoomClosePayload.IsValidId(state.ServerId) || state.ServerId != _serverId ||
                 state.MatchId != state.Configuration.MatchId || !RoomClosePayload.IsSingleMap(state.Configuration))
             {
-                Console.WriteLine("[Brics] [Mix] Estado salvo sem identidade valida ou com varios mapas; nao restaurado. Recarregue a partida pelo GET.");
+                Console.WriteLine("[Brics] [Mix] Estado salvo pertence a outro servidor ou tem identidade invalida; nao restaurado.");
+                ClearSavedMixState();
                 return false;
             }
 
@@ -447,6 +573,7 @@ public class MatchManager : IMatchManager
         if (_currentMix?.Configuration == null || !_currentMix.IsStarted)
             return;
 
+        StopMatchSearch();
         var config = _currentMix.Configuration;
         ClearSavedMixState();
 
@@ -498,6 +625,10 @@ public class MatchManager : IMatchManager
     /// </summary>
     public void ResetMix()
     {
+        Interlocked.Increment(ref _stateGeneration);
+        _automaticStartScheduled = false;
+        _replacementScheduled = false;
+        StopMatchSearch();
         if (_currentMix != null)
         {
             Console.WriteLine($"[Brics] [Mix] MIX resetado (partida #{_currentMix.MatchId})");
@@ -508,8 +639,8 @@ public class MatchManager : IMatchManager
     }
 
     /// <summary>
-    /// Retorna lista de jogadores que ainda não deram ready
-    /// Baseado no min_players_ready configurado
+    /// Retorna os jogadores da partida que ainda nao estao conectados.
+    /// A quantidade respeita min_players_ready.
     /// </summary>
     public List<string> GetMissingPlayers()
     {
@@ -526,7 +657,7 @@ public class MatchManager : IMatchManager
         var config = _currentMix.Configuration;
         var playersNeeded = _minPlayersReady - readyCount;
 
-        // Pega jogadores que ainda não deram ready (até o limite necessário)
+        // Pega jogadores que ainda nao estao conectados (ate o limite necessario)
         // Verifica time 1
         foreach (var player in config.Team1.Players)
         {

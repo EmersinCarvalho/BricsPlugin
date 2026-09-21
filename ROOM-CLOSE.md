@@ -18,15 +18,22 @@ Defina o valor usado no backend, execute `dotnet build Brics.csproj -c Release`,
 substitua a DLL no servidor CS2 e recarregue o plugin. Cada mudanca do token
 exige recompilar e substituir a DLL. O plugin nao le mais o token do ambiente.
 
-URL base e ID do servidor continuam podendo ser definidos no ambiente do
-processo que inicia o CS2:
+URL base pode ser definida no ambiente. O ID pode ser fornecido no ambiente
+para compatibilidade, mas o fluxo recomendado e selecionar uma vez no jogo:
 
 ```env
 BRICS_BACKEND_BASE_URL=https://api.mixcs2.pt
 BRICS_SERVER_ID=2
 ```
 
-URL base e servidor tem como padrao `https://api.mixcs2.pt` e `2`. O token de
+```text
+!addserver 2
+```
+
+Sem arquivo persistido ou variavel de ambiente, nenhum servidor vem
+selecionado. `!addserver` salva a escolha por porta da instancia em
+`counterstrikesharp/data/Brics`. A URL base tem como padrao
+`https://api.mixcs2.pt`. O token de
 encerramento e separado dos tokens de consulta, cargos, ranks, demos e do JWT
 dos jogadores. O plugin nao carrega arquivos `.env` por conta propria.
 
@@ -65,7 +72,7 @@ tentada novamente a cada 5 segundos. Um reset atrasado da partida A nao limpa B.
 
 ## Teste manual antes do fim da partida
 
-Com uma sala ja carregada por `!mix`, o jogador de cargo **6** pode digitar:
+Com uma sala ja carregada automaticamente pela API, o jogador de cargo **6** pode digitar:
 
 ```text
 !fecharsala
