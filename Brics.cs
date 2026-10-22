@@ -100,6 +100,7 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] ========================================");
 
         LoadEmbeddedConfig();
+        GameplayBotManager.EnsureCompetitiveServerConfig();
 
         // Inicializa os Managers
         InitializeManagers();
@@ -478,6 +479,7 @@ public class Brics : BasePlugin
     {
         _currentMapName = mapName;
         GameplayBotManager.ConfigureNoGameplayBots("inicio do mapa");
+        GameplayBotManager.SchedulePostMapEnforcement(this, "pos-config do mapa");
         _matchMapFlowManager?.OnMapStart(mapName);
     }
 

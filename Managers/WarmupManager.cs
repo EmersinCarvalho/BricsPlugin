@@ -1,5 +1,6 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Cvars;
 using CounterStrikeSharp.API.Modules.Utils;
 using CounterStrikeSharp.API.Modules.Timers;
 
@@ -27,6 +28,8 @@ public interface IWarmupManager
 /// </summary>
 public class WarmupManager : IWarmupManager
 {
+    private const int WarmupMoney = 65535;
+    private int? _previousWeaponTypeCount;
     private readonly BasePlugin _plugin;
     private IMatchManager? _matchManager;
     private bool _isWarmupActive = false;
@@ -59,6 +62,9 @@ public class WarmupManager : IWarmupManager
 
         Server.NextFrame(() =>
         {
+            if (!_isWarmupActive)
+                return;
+
             try
             {
                 Console.WriteLine("[Brics] [Warmup] Aplicando configurações de warmup...");
@@ -87,15 +93,28 @@ public class WarmupManager : IWarmupManager
                 Server.ExecuteCommand("mp_damage_scale_t_body 1");         // Dano normal
                 
                 // Economia
-                Server.ExecuteCommand("mp_maxmoney 60000");                // Dinheiro máximo
-                Server.ExecuteCommand("mp_startmoney 60000");              // Dinheiro inicial
+                // O contador de compras e por rodada: morrer no mata-mata
+                // nao o reinicia. Preserve a regra anterior para a saida.
+                var weaponTypeCount = ConVar.Find("mp_weapons_allow_typecount");
+                if (weaponTypeCount != null)
+                {
+                    _previousWeaponTypeCount ??= weaponTypeCount.GetPrimitiveValue<int>();
+                    Server.ExecuteCommand("mp_weapons_allow_typecount -1");
+                }
+                Server.ExecuteCommand($"mp_maxmoney {WarmupMoney}");       // Dinheiro máximo
+                Server.ExecuteCommand($"mp_startmoney {WarmupMoney}");     // Dinheiro inicial
+                Server.ExecuteCommand($"cash_player_respawn_amount {WarmupMoney}"); // Dinheiro a cada respawn
                 Server.ExecuteCommand("mp_buytime 9999");                  // Tempo de compra infinito
                 Server.ExecuteCommand("mp_buy_anywhere 1");                // Comprar em qualquer lugar
-                Server.ExecuteCommand("mp_buy_during_immunity 0");         // Pode comprar durante imunidade
-                Server.ExecuteCommand("mp_afterroundmoney 60000");         // Dinheiro após cada round
+                // Com a imunidade de respawn desativada, este valor precisa
+                // permanecer em 0. Em 1 o CS2 limita a compra ao período de
+                // imunidade e exibe erroneamente que o buytime expirou.
+                Server.ExecuteCommand("mp_buy_during_immunity 0");
+                Server.ExecuteCommand($"mp_afterroundmoney {WarmupMoney}");// Dinheiro após cada round
                 Server.ExecuteCommand("mp_playercashawards 0");            // Sem prêmio por kill
                 Server.ExecuteCommand("mp_teamcashawards 0");              // Sem prêmio de time
-                Server.ExecuteCommand("sv_buy_status_override 0");         // Permite compra sempre (0 = sem restrições)
+                Server.ExecuteCommand("sv_buy_status_override 0");         // Força loja aberta para CT e TR durante o mata-mata
+                Server.ExecuteCommand("mp_buy_allow_guns 255");            // Libera todas as categorias de armas
                 Server.ExecuteCommand("mp_weapons_allow_map_placed 1");    // Permite armas no mapa
                 
                 // Restringe compra de granadas — apenas armas permitidas no aquecimento
@@ -183,6 +202,7 @@ public class WarmupManager : IWarmupManager
 
         Console.WriteLine("[Brics] [Warmup] Finalizando modo aquecimento");
         _isWarmupActive = false;
+        RestoreWeaponPurchaseLimit();
         
         // Para o timer de lembrete
         if (_reminderTimer != null)
@@ -211,10 +231,13 @@ public class WarmupManager : IWarmupManager
                 Server.ExecuteCommand("mp_randomspawn 0");                 // Desativa spawns aleatórios
                 Server.ExecuteCommand("mp_buytime 20");                    // Tempo de compra normal (20s)
                 Server.ExecuteCommand("mp_buy_anywhere 0");                // Comprar só na spawn
+                Server.ExecuteCommand("mp_buy_during_immunity 0");
+                Server.ExecuteCommand("sv_buy_status_override -1");        // Restaura a regra padrão do mapa
                 Server.ExecuteCommand("mp_roundtime 1.92");                // 1:55 minutos
                 Server.ExecuteCommand("mp_roundtime_defuse 1.92");         // 1:55 minutos
                 Server.ExecuteCommand("mp_freezetime 15");                 // 15s de freezetime
                 Server.ExecuteCommand("mp_maxmoney 16000");                // Dinheiro máximo padrão
+                Server.ExecuteCommand("cash_player_respawn_amount 0");     // Sem dinheiro extra no competitivo
 
                 Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} Aquecimento finalizado! Iniciando partida...");
                 Console.WriteLine("[Brics] [Warmup] Aquecimento finalizado");
@@ -235,17 +258,27 @@ public class WarmupManager : IWarmupManager
     }
 
     /// <summary>
-    /// Reseta o estado interno sem aplicar configurações — usado antes de changelevel
+    /// Reseta o estado e restaura o limite de compras antes da troca de mapa ou da faca
     /// </summary>
     public void ResetState()
     {
         _isWarmupActive = false;
+        RestoreWeaponPurchaseLimit();
         if (_reminderTimer != null)
         {
             _reminderTimer.Kill();
             _reminderTimer = null;
         }
         Console.WriteLine("[Brics] [Warmup] Estado resetado");
+    }
+
+    private void RestoreWeaponPurchaseLimit()
+    {
+        if (_previousWeaponTypeCount is not { } previousLimit)
+            return;
+
+        Server.ExecuteCommand($"mp_weapons_allow_typecount {previousLimit}");
+        _previousWeaponTypeCount = null;
     }
 
     /// <summary>
@@ -287,6 +320,10 @@ public class WarmupManager : IWarmupManager
         if (player == null || !player.IsValid || player.IsBot)
             return HookResult.Continue;
 
+        // O evento pode ocorrer antes de o jogo descontar o valor. Repor no
+        // próximo frame garante compras ilimitadas, inclusive sem fim de round.
+        Server.NextFrame(() => RestoreWarmupMoney(player));
+
         var weapon = @event.Weapon;
         if (!_blockedItems.Contains(weapon))
             return HookResult.Continue;
@@ -310,7 +347,27 @@ public class WarmupManager : IWarmupManager
 
     public HookResult OnPlayerSpawn(EventPlayerSpawn @event)
     {
+        if (_isWarmupActive && @event.Userid is { IsValid: true, IsBot: false } player)
+        {
+            // O modo mata-mata ainda termina de montar o jogador depois do
+            // evento de spawn. O pequeno atraso evita que ele sobrescreva o saldo.
+            _plugin.AddTimer(0.2f, () =>
+            {
+                if (_isWarmupActive)
+                    RestoreWarmupMoney(player);
+            });
+        }
+
         return HookResult.Continue;
+    }
+
+    private static void RestoreWarmupMoney(CCSPlayerController player)
+    {
+        if (!player.IsValid || player.IsBot || player.InGameMoneyServices == null)
+            return;
+
+        player.InGameMoneyServices.Account = WarmupMoney;
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_pInGameMoneyServices");
     }
 
     private void TeleportToRandomMapSpawn(CCSPlayerController player)

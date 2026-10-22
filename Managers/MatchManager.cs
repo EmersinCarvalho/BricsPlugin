@@ -29,6 +29,7 @@ public interface IMatchManager
     bool IsPlayerInMatch(string steamId);
     string GetPlayerTeam(string steamId);
     Task ForceStartMatch();
+    bool TryStartAutomaticTest(string testerSteamId);
 }
 
 /// <summary>
@@ -36,6 +37,7 @@ public interface IMatchManager
 /// </summary>
 public class MatchManager : IMatchManager
 {
+    private const int AutomaticStartStableSeconds = 3;
     private readonly BasePlugin _plugin;
     private readonly string _backendBaseUrl;
     private string _apiUrl;
@@ -413,12 +415,90 @@ public class MatchManager : IMatchManager
 
     private void ScheduleAutomaticStart()
     {
+        ScheduleAutomaticStart(
+            _minPlayersReady, forceStart: false, testMode: false, temporaryAllowedSteamId: null);
+    }
+
+    private void ScheduleAutomaticStart(
+        int requiredPlayers,
+        bool forceStart,
+        bool testMode,
+        string? temporaryAllowedSteamId)
+    {
         if (_automaticStartScheduled || _currentMix?.IsStarted != false)
             return;
 
         _automaticStartScheduled = true;
-        Console.WriteLine("[Brics] [Mix] Minimo conectado atingido; inicio agendado para o proximo frame");
-        Server.NextFrame(() => StartMatch(force: false));
+        var scheduledMix = _currentMix;
+        var generation = Volatile.Read(ref _stateGeneration);
+
+        Console.WriteLine(testMode
+            ? $"[Brics] [Mix] Teste solo do inicio automatico; aguardando {AutomaticStartStableSeconds}s de estabilidade"
+            : $"[Brics] [Mix] Minimo conectado atingido; aguardando {AutomaticStartStableSeconds}s de estabilidade");
+        WaitForStableAutomaticStart(
+            scheduledMix, generation, stableSeconds: 0, requiredPlayers, forceStart, testMode,
+            temporaryAllowedSteamId);
+    }
+
+    private void WaitForStableAutomaticStart(
+        MixState scheduledMix,
+        int generation,
+        int stableSeconds,
+        int requiredPlayers,
+        bool forceStart,
+        bool testMode,
+        string? temporaryAllowedSteamId)
+    {
+        if (generation != Volatile.Read(ref _stateGeneration) ||
+            !ReferenceEquals(_currentMix, scheduledMix))
+        {
+            // Um callback antigo nao pode limpar o agendamento de uma partida nova.
+            return;
+        }
+
+        if (scheduledMix.Configuration == null || scheduledMix.IsStarted)
+        {
+            _automaticStartScheduled = false;
+            return;
+        }
+
+        scheduledMix.PlayersReady = GetConnectedMatchPlayerIds(scheduledMix.Configuration);
+        var connectedCount = scheduledMix.PlayersReady.Count;
+        if (connectedCount < requiredPlayers)
+        {
+            _automaticStartScheduled = false;
+            Console.WriteLine($"[Brics] [Mix] Inicio automatico cancelado durante a estabilidade: {connectedCount}/{requiredPlayers} conectados");
+            return;
+        }
+
+        if (stableSeconds >= AutomaticStartStableSeconds)
+        {
+            Console.WriteLine(testMode
+                ? $"[Brics] [Mix] Teste solo estavel por {AutomaticStartStableSeconds}s; executando inicio automatico forcado"
+                : $"[Brics] [Mix] Conexoes estaveis por {AutomaticStartStableSeconds}s; iniciando partida automaticamente");
+            StartMatch(force: forceStart, temporaryAllowedSteamId);
+            return;
+        }
+
+        _plugin.AddTimer(1.0f, () =>
+            WaitForStableAutomaticStart(
+                scheduledMix, generation, stableSeconds + 1, requiredPlayers, forceStart, testMode,
+                temporaryAllowedSteamId));
+    }
+
+    public bool TryStartAutomaticTest(string testerSteamId)
+    {
+        if (string.IsNullOrWhiteSpace(testerSteamId) || _currentMix?.Configuration == null ||
+            _currentMix.IsStarted || _automaticStartScheduled)
+            return false;
+
+        // O modo de teste percorre o mesmo contador e as mesmas leituras da lista
+        // de jogadores, mas ignora o minimo de 10 e preserva o executor mesmo
+        // quando a conta administrativa nao pertence aos times da sala.
+        ScheduleAutomaticStart(
+            requiredPlayers: 0, forceStart: true, testMode: true,
+            temporaryAllowedSteamId: testerSteamId);
+        return true;
     }
 
     /// <summary>
@@ -448,7 +528,7 @@ public class MatchManager : IMatchManager
     /// <summary>
     /// Muda para o mapa competitivo quando todos estao conectados.
     /// </summary>
-    private void StartMatch(bool force)
+    private void StartMatch(bool force, string? temporaryAllowedSteamId = null)
     {
         _automaticStartScheduled = false;
 
@@ -479,7 +559,7 @@ public class MatchManager : IMatchManager
             var config = _currentMix.Configuration;
 
             GameplayBotManager.RemoveAllGameplayBots("inicio da partida");
-            KickPlayersOutsideMatch(config);
+            KickPlayersOutsideMatch(config, temporaryAllowedSteamId);
 
             Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Todos conectados! Preparando a partida...");
 
@@ -496,11 +576,13 @@ public class MatchManager : IMatchManager
 
     }
 
-    private void KickPlayersOutsideMatch(MatchApiResponse config)
+    private void KickPlayersOutsideMatch(MatchApiResponse config, string? temporaryAllowedSteamId)
     {
         var allowedSteamIds = new HashSet<string>(config.Team1.Players.Keys, StringComparer.Ordinal);
         foreach (var steamId in config.Team2.Players.Keys)
             allowedSteamIds.Add(steamId);
+        if (!string.IsNullOrWhiteSpace(temporaryAllowedSteamId))
+            allowedSteamIds.Add(temporaryAllowedSteamId);
 
         // kickid altera a colecao nativa; use um snapshot estavel.
         foreach (var player in Utilities.GetPlayers().ToList())
@@ -599,6 +681,7 @@ public class MatchManager : IMatchManager
         if (_currentMix == null)
             return;
 
+        GameplayBotManager.EnsureCompetitiveServerConfig();
         _currentMix.HasChangedToMatchMap = true;
         SaveCurrentMixState();
 

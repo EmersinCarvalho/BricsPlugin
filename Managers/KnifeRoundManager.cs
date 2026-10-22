@@ -271,7 +271,7 @@ public class KnifeRoundManager : IKnifeRoundManager
         Server.ExecuteCommand("mp_afterroundmoney 0");
         Server.ExecuteCommand("mp_buy_anywhere 0");
         Server.ExecuteCommand("mp_buytime 0");
-        Server.ExecuteCommand("mp_free_armor 0");
+        Server.ExecuteCommand("mp_free_armor 1");
         Server.ExecuteCommand("mp_friendlyfire 0");
 
         Server.ExecuteCommand("mp_respawn_on_death_ct 0");

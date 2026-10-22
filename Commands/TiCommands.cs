@@ -33,6 +33,7 @@ public sealed class TiCommands
         player.PrintToChat($" {ChatColors.Gold}[BRICS]{ChatColors.Default} --- Comandos do cargo 6 ---");
         player.PrintToChat($" {ChatColors.Gold}!addserver <id>{ChatColors.Default} -> Selecionar servidor MIX");
         player.PrintToChat($" {ChatColors.Gold}!start{ChatColors.Default} -> Forcar inicio da partida");
+        player.PrintToChat($" {ChatColors.Gold}!testauto{ChatColors.Default} -> Testar sozinho o inicio automatico de 10 jogadores");
         player.PrintToChat($" {ChatColors.Gold}!cancelar{ChatColors.Default} -> Cancelar partida e voltar ao aquecimento");
         player.PrintToChat($" {ChatColors.Gold}!frr{ChatColors.Default} -> Forcar inicio da faca");
         player.PrintToChat($" {ChatColors.Gold}!rr{ChatColors.Default} -> Reiniciar round de faca");

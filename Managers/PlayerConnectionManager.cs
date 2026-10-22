@@ -28,8 +28,20 @@ public class PlayerConnectionManager
     public void OnClientConnected(int playerSlot)
     {
         var player = Utilities.GetPlayerFromSlot(playerSlot);
-        if (player == null || !player.IsValid || player.IsBot)
+        if (player == null || !player.IsValid)
             return;
+
+        if (player.IsBot)
+        {
+            // O competitivo pode criar um bot depois de ler seu cfg, mesmo que
+            // bot_quota ja estivesse em zero no inicio do mapa. SourceTV e preservado.
+            if (!player.IsHLTV)
+            {
+                _plugin.AddTimer(0.1f, () =>
+                    GameplayBotManager.ConfigureNoGameplayBots("conexao tardia de bot"));
+            }
+            return;
+        }
 
         Console.WriteLine($"[Brics] Jogador conectado: {player.PlayerName}");
 

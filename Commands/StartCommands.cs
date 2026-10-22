@@ -18,7 +18,9 @@ public class StartCommands
 
     public HookResult ProcessStartCommand(CCSPlayerController? player, string mensagem)
     {
-        if (!mensagem.Equals("!start", StringComparison.OrdinalIgnoreCase))
+        var isStartCommand = mensagem.Equals("!start", StringComparison.OrdinalIgnoreCase);
+        var isAutomaticTestCommand = mensagem.Equals("!testauto", StringComparison.OrdinalIgnoreCase);
+        if (!isStartCommand && !isAutomaticTestCommand)
             return HookResult.Continue;
 
         if (player == null || !player.IsValid)
@@ -50,6 +52,19 @@ public class StartCommands
         if (currentMix.IsStarted)
         {
             player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} A partida ja foi iniciada!");
+            return HookResult.Handled;
+        }
+
+        if (isAutomaticTestCommand)
+        {
+            if (!_matchManager.TryStartAutomaticTest(player.SteamID.ToString()))
+            {
+                player.PrintToChat($" {ChatColors.Yellow}[Mix]{ChatColors.Default} O inicio automatico ja esta em preparacao.");
+                return HookResult.Handled;
+            }
+
+            Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Administrador {player.PlayerName} iniciou o teste solo do inicio automatico!");
+            player.PrintToChat($" {ChatColors.Green}[Mix]{ChatColors.Default} Aguarde 3 segundos; o fluxo automatico sera executado sem exigir 10 jogadores.");
             return HookResult.Handled;
         }
 
