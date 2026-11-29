@@ -32,6 +32,7 @@ namespace CounterStrikeSharp.API.Core
     }
     public class GameEventInfo { }
     public class EventRoundEnd { public int Winner => 2; }
+    public class EventRoundMvp { }
     public class EventItemPurchase { }
     public class EventPlayerDeath { }
     public class EventPlayerHurt { }

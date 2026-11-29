@@ -23,6 +23,7 @@ public class ChatCommandRouter
     private readonly RestrictedUtilityCommands? _restrictedUtilityCommands;
     private readonly IChatManager? _chatManager;
     private readonly FecharSalaCommands? _fecharSalaCommands;
+    private readonly MvpMusicModule? _mvpMusicModule;
 
     public ChatCommandRouter(
         ISkinManager? skinManager,
@@ -41,7 +42,8 @@ public class ChatCommandRouter
         PlayerDisciplineCommands? playerDisciplineCommands,
         RestrictedUtilityCommands? restrictedUtilityCommands,
         IChatManager? chatManager,
-        FecharSalaCommands? fecharSalaCommands = null)
+        FecharSalaCommands? fecharSalaCommands = null,
+        MvpMusicModule? mvpMusicModule = null)
     {
         _skinManager = skinManager;
         _mapCommands = mapCommands;
@@ -60,6 +62,7 @@ public class ChatCommandRouter
         _restrictedUtilityCommands = restrictedUtilityCommands;
         _chatManager = chatManager;
         _fecharSalaCommands = fecharSalaCommands;
+        _mvpMusicModule = mvpMusicModule;
     }
 
     public HookResult Process(CCSPlayerController player, CommandInfo commandInfo, bool isTeamChat)
@@ -72,6 +75,10 @@ public class ChatCommandRouter
         }
 
         var mensagem = NormalizeMessage(commandInfo.GetCommandString);
+
+        var mvpResult = _mvpMusicModule?.ProcessChatCommand(player, mensagem) ?? HookResult.Continue;
+        if (mvpResult == HookResult.Handled)
+            return mvpResult;
 
         if (mensagem.StartsWith("!de_"))
             return _mapCommands?.OnMapCommand(player, commandInfo) ?? HookResult.Continue;

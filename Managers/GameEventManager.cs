@@ -5,6 +5,12 @@ using Brics.Models;
 
 namespace Brics.Managers;
 
+public interface IMvpMusicRoundHandler
+{
+    void OnRoundStart();
+    HookResult OnRoundMvp(EventRoundMvp @event);
+}
+
 public class GameEventManager
 {
     private readonly BasePlugin _plugin;
@@ -15,6 +21,7 @@ public class GameEventManager
     private readonly IRankStatsManager? _rankStatsManager;
     private bool _resettingAfterLiveEnd;
     private readonly RoomCloseManager? _roomCloseManager;
+    private readonly IMvpMusicRoundHandler? _mvpMusicModule;
     private readonly CancellationTokenSource _stop = new();
 
     public GameEventManager(
@@ -24,7 +31,8 @@ public class GameEventManager
         IMatchRoundLiveManager? matchRoundLiveManager,
         IWarmupManager? warmupManager,
         IRankStatsManager? rankStatsManager = null,
-        RoomCloseManager? roomCloseManager = null)
+        RoomCloseManager? roomCloseManager = null,
+        IMvpMusicRoundHandler? mvpMusicModule = null)
     {
         _plugin = plugin;
         _matchManager = matchManager;
@@ -33,6 +41,7 @@ public class GameEventManager
         _warmupManager = warmupManager;
         _rankStatsManager = rankStatsManager;
         _roomCloseManager = roomCloseManager;
+        _mvpMusicModule = mvpMusicModule;
     }
 
     public HookResult OnRoundEnd(EventRoundEnd @event)
@@ -129,8 +138,12 @@ public class GameEventManager
     public HookResult OnRoundStart()
     {
         _matchRoundLiveManager?.OnRoundStart();
+        _mvpMusicModule?.OnRoundStart();
         return HookResult.Continue;
     }
+
+    public HookResult OnRoundMvp(EventRoundMvp @event) =>
+        _mvpMusicModule?.OnRoundMvp(@event) ?? HookResult.Continue;
 
     public HookResult OnPlayerDeath(EventPlayerDeath @event)
     {

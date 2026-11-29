@@ -98,6 +98,7 @@ public class BeforeMatchRoundLiveManager : IBeforeMatchRoundLiveManager
         Server.ExecuteCommand("mp_freezetime 15");
         Server.ExecuteCommand("mp_maxmoney 16000");
         Server.ExecuteCommand("mp_startmoney 800");
+        Server.ExecuteCommand("mp_weapons_allow_typecount 5");
         Server.ExecuteCommand("mp_afterroundmoney 0");
         Server.ExecuteCommand("mp_playercashawards 1");
         Server.ExecuteCommand("mp_teamcashawards 1");

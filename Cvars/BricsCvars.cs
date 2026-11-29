@@ -29,7 +29,12 @@ public static class BricsCvars
         : string.Empty;
     // Mesmo valor de BRICS_ROOM_CLOSE_API_TOKEN no backend. Altere e recompile a DLL.
     public const string RoomCloseApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
-    public const string MatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
+    // Token provisório do backend MIX/MVP. A variável de ambiente permite trocá-lo
+    // no servidor sem recompilar; o valor abaixo preserva a configuração atual.
+    private const string DefaultMatchApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
+    public static string MatchApiToken => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_MATCH_API_TOKEN"))
+        ? DefaultMatchApiToken
+        : Environment.GetEnvironmentVariable("BRICS_MATCH_API_TOKEN")!;
     public const int MinPlayersReady = 10;
 
     // Ranks e estatisticas
@@ -43,6 +48,16 @@ public static class BricsCvars
     public const string DemoApiToken = "B11380924DBDCFE2DDFAA74C837A4740";
     public const bool DemoAutoRecord = true;
     public const string DemoFolder = "Brics/demos";
+
+    // MVP Music. BackendBaseUrl e MatchApiToken sao reutilizados para evitar outra infraestrutura/credencial.
+    public const bool MvpMusicEnabled = true;
+    public const bool MvpMusicChatMessages = true;
+    public const bool MvpMusicSuppressDefaultMusic = true;
+    // true: deixa a musica padrao do CS2 tocar quando nao ha preferencia MVP valida; false: silencia-a.
+    public const bool MvpMusicKeepDefaultWhenNoSelection = true;
+    public const string MvpMusicPageUrl = "https://mixcs2.pt/musicas-mvp";
+    public const float MvpMusicRefreshIntervalSeconds = 60f;
+    public const bool MvpMusicDiagnosticLogs = false;
 
     public static BricsConfig CreateConfig()
     {
@@ -68,7 +83,14 @@ public static class BricsCvars
             DemoApiUrl = DemoApiUrl,
             DemoApiToken = DemoApiToken,
             DemoAutoRecord = DemoAutoRecord,
-            DemoFolder = DemoFolder
+            DemoFolder = DemoFolder,
+            MvpMusicEnabled = MvpMusicEnabled,
+            MvpMusicChatMessages = MvpMusicChatMessages,
+            MvpMusicSuppressDefaultMusic = MvpMusicSuppressDefaultMusic,
+            MvpMusicKeepDefaultWhenNoSelection = MvpMusicKeepDefaultWhenNoSelection,
+            MvpMusicPageUrl = MvpMusicPageUrl,
+            MvpMusicRefreshIntervalSeconds = MvpMusicRefreshIntervalSeconds,
+            MvpMusicDiagnosticLogs = MvpMusicDiagnosticLogs
         };
     }
 }

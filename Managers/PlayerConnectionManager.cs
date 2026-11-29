@@ -10,19 +10,22 @@ public class PlayerConnectionManager
     private readonly ICargoManager? _cargoManager;
     private readonly IWarmupManager? _warmupManager;
     private readonly IMatchManager? _matchManager;
+    private readonly MvpMusicModule? _mvpMusicModule;
 
     public PlayerConnectionManager(
         BasePlugin plugin,
         IWelcomeManager? welcomeManager,
         ICargoManager? cargoManager,
         IWarmupManager? warmupManager,
-        IMatchManager? matchManager)
+        IMatchManager? matchManager,
+        MvpMusicModule? mvpMusicModule = null)
     {
         _plugin = plugin;
         _welcomeManager = welcomeManager;
         _cargoManager = cargoManager;
         _warmupManager = warmupManager;
         _matchManager = matchManager;
+        _mvpMusicModule = mvpMusicModule;
     }
 
     public void OnClientConnected(int playerSlot)
@@ -44,6 +47,8 @@ public class PlayerConnectionManager
         }
 
         Console.WriteLine($"[Brics] Jogador conectado: {player.PlayerName}");
+
+        _mvpMusicModule?.OnPlayerConnected(player);
 
         _warmupManager?.OnHumanPlayerConnected();
         _plugin.AddTimer(2.0f, () => _welcomeManager?.SendWelcomeMessage(player));

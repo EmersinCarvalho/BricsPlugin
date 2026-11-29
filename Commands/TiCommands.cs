@@ -39,6 +39,7 @@ public sealed class TiCommands
         player.PrintToChat($" {ChatColors.Gold}!rr{ChatColors.Default} -> Reiniciar round de faca");
         player.PrintToChat($" {ChatColors.Gold}!pause / !unpause{ChatColors.Default} -> Pausar ou retomar partida");
         player.PrintToChat($" {ChatColors.Gold}!fecharsala{ChatColors.Default} -> Testar encerramento da sala");
+        player.PrintToChat($" {ChatColors.Gold}!mvptest{ChatColors.Default} -> Testar musica MVP para todos os jogadores");
         player.PrintToChat($" {ChatColors.Gold}!de_<mapa>{ChatColors.Default} -> Trocar mapa");
         player.PrintToChat($" {ChatColors.Gold}!advertir / !expulsar{ChatColors.Default} -> Moderar jogador");
         return HookResult.Handled;

@@ -53,6 +53,15 @@ public class BricsConfig
     public bool DemoAutoRecord { get; set; } = BricsCvars.DemoAutoRecord;
 
     public string DemoFolder { get; set; } = BricsCvars.DemoFolder;
+
+    // Musicas MVP (a URL base e o token sao reutilizados do backend MIX)
+    public bool MvpMusicEnabled { get; set; } = BricsCvars.MvpMusicEnabled;
+    public bool MvpMusicChatMessages { get; set; } = BricsCvars.MvpMusicChatMessages;
+    public bool MvpMusicSuppressDefaultMusic { get; set; } = BricsCvars.MvpMusicSuppressDefaultMusic;
+    public bool MvpMusicKeepDefaultWhenNoSelection { get; set; } = BricsCvars.MvpMusicKeepDefaultWhenNoSelection;
+    public string MvpMusicPageUrl { get; set; } = BricsCvars.MvpMusicPageUrl;
+    public float MvpMusicRefreshIntervalSeconds { get; set; } = BricsCvars.MvpMusicRefreshIntervalSeconds;
+    public bool MvpMusicDiagnosticLogs { get; set; } = BricsCvars.MvpMusicDiagnosticLogs;
 }
 
 /// <summary>
@@ -61,7 +70,7 @@ public class BricsConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.5";
+    public override string ModuleVersion => "2.4.6";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 
@@ -85,6 +94,7 @@ public class Brics : BasePlugin
     private PlayerConnectionManager? _playerConnectionManager;
     private GameEventManager? _gameEventManager;
     private RoomCloseManager? _roomCloseManager;
+    private MvpMusicModule? _mvpMusicModule;
     private ServerSelectionStore? _serverSelectionStore;
     private string? _currentMapName;
 
@@ -105,8 +115,8 @@ public class Brics : BasePlugin
         // Inicializa os Managers
         InitializeManagers();
         _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager);
-        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager, _matchManager);
-        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager);
+        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager, _matchManager, _mvpMusicModule);
+        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager, _mvpMusicModule);
 
         // Inicializa os Commands
         InitializeCommands();
@@ -154,6 +164,8 @@ public class Brics : BasePlugin
         Console.WriteLine($"[Brics] Pasta das demos: counterstrikesharp/data/{Config.DemoFolder}");
         if (!string.IsNullOrWhiteSpace(Config.DemoApiUrl))
             Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
+
+        Console.WriteLine($"[Brics] Sistema MVP Music: {(Config.MvpMusicEnabled ? "ATIVO" : "INATIVO")}");
 
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
@@ -227,6 +239,9 @@ public class Brics : BasePlugin
 
         _demoManager = new DemoManager(this, Config);
         Console.WriteLine($"[Brics] [Init] DemoManager inicializado: {(Config.DemoEnabled ? "ativo" : "inativo")}");
+
+        _mvpMusicModule = new MvpMusicModule(this, Config, _cargoManager);
+        Console.WriteLine($"[Brics] [Init] MvpMusicModule inicializado: {(Config.MvpMusicEnabled ? "ativo" : "inativo")}");
 
         // Match Manager (MIX System)
         if (!string.IsNullOrWhiteSpace(Config.BackendBaseUrl))
@@ -344,7 +359,8 @@ public class Brics : BasePlugin
             new PlayerDisciplineCommands(_playerDisciplineManager, _cargoManager),
             new RestrictedUtilityCommands(_cargoManager, _matchManager),
             _chatManager,
-            new FecharSalaCommands(_matchManager, _cargoManager, _roomCloseManager)
+            new FecharSalaCommands(_matchManager, _cargoManager, _roomCloseManager),
+            _mvpMusicModule
         );
         Console.WriteLine("[Brics] [Init] ✓ MatchCommands inicializado");
         AddCommand("css_demostart", "Inicia manualmente a gravacao CSTV/GOTV", OnDemoStartCommand);
@@ -382,6 +398,8 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] [Init] ✓ Chat Listeners registrados");
 
         // Listener de mapa (para knife round após changelevel)
+        RegisterListener<Listeners.OnServerPrecacheResources>(OnServerPrecacheResources);
+        Console.WriteLine("[Brics] [Init] Precache do som MVP registrado");
         RegisterListener<Listeners.OnMapStart>(OnMapStart);
         Console.WriteLine("[Brics] [Init] ✓ OnMapStart registrado");
         RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
@@ -389,6 +407,8 @@ public class Brics : BasePlugin
 
         // Eventos de round e time (para knife round)
         RegisterEventHandler<EventRoundEnd>(OnRoundEnd);
+        // Pre permite definir Nomusic antes de o CS2 decidir tocar a musica MVP nativa.
+        RegisterEventHandler<EventRoundMvp>(OnRoundMvp, HookMode.Pre);
         RegisterEventHandler<EventCsWinPanelMatch>(OnMatchEnd);
         RegisterEventHandler<EventRoundStart>(OnRoundStart);
         RegisterEventHandler<EventPlayerDeath>(OnPlayerDeath);
@@ -410,6 +430,13 @@ public class Brics : BasePlugin
     private void OnClientConnected(int playerSlot)
     {
         _playerConnectionManager?.OnClientConnected(playerSlot);
+    }
+
+    private void OnServerPrecacheResources(ResourceManifest manifest)
+    {
+        // O arquivo mantem o nome padrao do addon para ser registrado pelo
+        // Source 2 antes de qualquer EmitSound do modulo MVP.
+        manifest.AddResource("soundevents/soundevents_addon.vsndevts");
     }
 
     /// <summary>
@@ -680,6 +707,11 @@ public class Brics : BasePlugin
         return _gameEventManager?.OnRoundEnd(@event) ?? HookResult.Continue;
     }
 
+    private HookResult OnRoundMvp(EventRoundMvp @event, GameEventInfo info)
+    {
+        return _gameEventManager?.OnRoundMvp(@event) ?? HookResult.Continue;
+    }
+
     private HookResult OnMatchEnd(EventCsWinPanelMatch @event, GameEventInfo info)
     {
         return _gameEventManager?.OnMatchEnd() ?? HookResult.Continue;
@@ -744,6 +776,7 @@ public class Brics : BasePlugin
         _matchManager?.StopMatchSearch();
         _demoManager?.StopDemo("plugin descarregado");
         _gameEventManager?.Stop();
+        _mvpMusicModule?.Dispose();
         if (_roomCloseManager != null)
             _ = _roomCloseManager.DisposeAsync();
         Console.WriteLine("[Brics] Plugin descarregado com sucesso!");
