@@ -183,12 +183,12 @@ public class Brics : BasePlugin
             {
                 Config.ServerId = persistedServerId.Value;
                 Config.MatchApiUrl = $"{Config.BackendBaseUrl.TrimEnd('/')}/sala/partida-id-{Config.ServerId}";
-                Console.WriteLine($"[Brics] [Server] Selecao restaurada: servidor #{Config.ServerId} (porta {_serverSelectionStore.InstancePort})");
+                Console.WriteLine($"[Brics] [Server] Selecao restaurada: servidor #{Config.ServerId} em {_serverSelectionStore.FilePath}");
             }
             else if (Config.ServerId <= 0)
             {
                 Config.MatchApiUrl = string.Empty;
-                Console.WriteLine($"[Brics] [Server] Nenhum servidor selecionado para a porta {_serverSelectionStore.InstancePort}");
+                Console.WriteLine($"[Brics] [Server] Nenhum servidor selecionado; arquivo esperado: {_serverSelectionStore.FilePath}");
             }
         }
         catch (Exception ex)

@@ -9,6 +9,35 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 
 var passed = 0;
+await Run("Selecao do servidor persiste na pasta de dados apos reinicio", async () =>
+{
+    using var folder = new Folder();
+    var gameDirectory = System.IO.Path.Combine(folder.Path, "csgo");
+    var store = new ServerSelectionStore(gameDirectory, 27016);
+    var expectedPath = System.IO.Path.Combine(gameDirectory, "addons", "counterstrikesharp", "data", "Brics", "server-selection-27016.json");
+    Check(store.Save(2, out var error), error ?? "Falha ao salvar selecao");
+    Check(store.FilePath == expectedPath && File.Exists(expectedPath));
+    Check(new ServerSelectionStore(gameDirectory, 27016).Load() == 2);
+    Check(new ServerSelectionStore(gameDirectory, 27017).Load() == null);
+    await Task.CompletedTask;
+});
+
+await Run("Selecao antiga e migrada do caminho csgo duplicado", async () =>
+{
+    using var folder = new Folder();
+    var gameDirectory = System.IO.Path.Combine(folder.Path, "csgo");
+    var oldPath = System.IO.Path.Combine(gameDirectory, "csgo", "addons", "counterstrikesharp", "data", "Brics", "server-selection-27016.json");
+    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(oldPath)!);
+    File.WriteAllText(oldPath, "{\"server_id\":3}");
+    var store = new ServerSelectionStore(gameDirectory, 27016);
+    Check(store.Load() == 3);
+    Check(File.Exists(store.FilePath) && new ServerSelectionStore(gameDirectory, 27016).Load() == 3);
+    Check(store.Save(4, out _));
+    Check(new ServerSelectionStore(gameDirectory, 27016).Load() == 4);
+    Check(new ServerSelectionStore(gameDirectory, 27017).Load() == null);
+    await Task.CompletedTask;
+});
+
 await Run("IDs seguros, numeros JSON e snapshot imutavel", async () =>
 {
     Check(!RoomClosePayload.IsValidId(0) && !RoomClosePayload.IsValidId(-1));

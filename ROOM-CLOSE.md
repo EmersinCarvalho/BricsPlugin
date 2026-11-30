@@ -32,7 +32,7 @@ BRICS_SERVER_ID=2
 
 Sem arquivo persistido ou variavel de ambiente, nenhum servidor vem
 selecionado. `!addserver` salva a escolha por porta da instancia em
-`counterstrikesharp/data/Brics`. A URL base tem como padrao
+`csgo/addons/counterstrikesharp/data/Brics`. A URL base tem como padrao
 `https://api.mixcs2.pt`. O token de
 encerramento e separado dos tokens de consulta, cargos, ranks, demos e do JWT
 dos jogadores. O plugin nao carrega arquivos `.env` por conta propria.

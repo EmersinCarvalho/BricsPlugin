@@ -22,6 +22,9 @@ Qualquer alteração exige uma nova compilação e a substituição da DLL insta
 
 O servidor MIX não exige recompilação. Após instalar, entre com cargo 6 e use
 `!addserver <id>` uma vez. A escolha fica persistida separadamente por porta.
+O arquivo fica em `csgo/addons/counterstrikesharp/data/Brics/server-selection-<porta>.json`.
+Arquivos gravados pela versão anterior em `csgo/csgo/addons/...` são migrados
+automaticamente na primeira inicialização.
 
 ## Instalação no servidor CS2
 

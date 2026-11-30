@@ -53,7 +53,7 @@ cargo 6 deve executar uma única vez:
 !addserver 2
 ```
 
-A seleção é salva em `counterstrikesharp/data/Brics` usando a porta da instância
+A seleção é salva em `csgo/addons/counterstrikesharp/data/Brics` usando a porta da instância
 no nome do arquivo, por exemplo `server-selection-27015.json`. Assim, servidores
 que compartilham a instalação não sobrescrevem a seleção uns dos outros. A porta
 é obtida de `-port`/`+hostport`; o fallback é 27015.

@@ -68,7 +68,7 @@ public sealed class ServerSelectionCommands
         }
 
         Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} {player.PlayerName} selecionou o servidor {ChatColors.Green}#{serverId}{ChatColors.Default}.");
-        Console.WriteLine($"[Brics] [Server] Servidor #{serverId} selecionado e salvo para a instancia na porta {_store.InstancePort}");
+        Console.WriteLine($"[Brics] [Server] Servidor #{serverId} selecionado e salvo em {_store.FilePath}");
         return HookResult.Handled;
     }
 }

@@ -8,6 +8,7 @@ namespace CounterStrikeSharp.API
 {
     public static class Server
     {
+        public static string GameDirectory { get; set; } = string.Empty;
         public static ConcurrentQueue<Action> Frames { get; } = new();
         public static void NextFrame(Action action) => Frames.Enqueue(action);
         public static void PrintToChatAll(string _) { }

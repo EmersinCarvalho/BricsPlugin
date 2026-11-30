@@ -8,29 +8,52 @@ namespace Brics.Managers;
 public sealed class ServerSelectionStore
 {
     private readonly string _filePath;
+    private readonly string _legacyFilePath;
 
     public string FilePath => _filePath;
     public int InstancePort { get; }
 
     public ServerSelectionStore()
+        : this(Server.GameDirectory, ResolveInstancePort(Environment.GetCommandLineArgs()))
     {
-        InstancePort = ResolveInstancePort(Environment.GetCommandLineArgs());
-        var gameCsgoDirectory = Path.GetFullPath(Path.Combine(Server.GameDirectory, "csgo"));
-        var directory = Path.Combine(gameCsgoDirectory, "addons", "counterstrikesharp", "data", "Brics");
-        _filePath = Path.Combine(directory, $"server-selection-{InstancePort}.json");
+    }
+
+    internal ServerSelectionStore(string gameDirectory, int instancePort)
+    {
+        InstancePort = instancePort;
+        var gamePath = Path.GetFullPath(gameDirectory);
+        var fileName = $"server-selection-{InstancePort}.json";
+        _filePath = Path.Combine(gamePath, "addons", "counterstrikesharp", "data", "Brics", fileName);
+        _legacyFilePath = Path.Combine(gamePath, "csgo", "addons", "counterstrikesharp", "data", "Brics", fileName);
     }
 
     public long? Load()
     {
-        if (!File.Exists(_filePath))
+        if (File.Exists(_filePath))
+            return Read(_filePath);
+
+        if (!File.Exists(_legacyFilePath))
             return null;
 
+        var legacyServerId = Read(_legacyFilePath);
+        if (legacyServerId.HasValue)
+        {
+            if (Save(legacyServerId.Value, out var error))
+                Console.WriteLine($"[Brics] [Server] Selecao migrada de {_legacyFilePath} para {_filePath}");
+            else
+                Console.WriteLine($"[Brics] [Server] Falha ao migrar selecao para {_filePath}: {error}");
+        }
+        return legacyServerId;
+    }
+
+    private static long? Read(string filePath)
+    {
         try
         {
-            var selection = JsonSerializer.Deserialize<ServerSelection>(File.ReadAllText(_filePath));
+            var selection = JsonSerializer.Deserialize<ServerSelection>(File.ReadAllText(filePath));
             if (selection == null || !RoomClosePayload.IsValidId(selection.ServerId))
             {
-                Console.WriteLine($"[Brics] [Server] Selecao invalida ignorada: {_filePath}");
+                Console.WriteLine($"[Brics] [Server] Selecao invalida ignorada: {filePath}");
                 return null;
             }
 
@@ -38,7 +61,7 @@ public sealed class ServerSelectionStore
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Brics] [Server] Falha ao ler selecao persistida: {ex.Message}");
+            Console.WriteLine($"[Brics] [Server] Falha ao ler selecao persistida em {filePath}: {ex.Message}");
             return null;
         }
     }

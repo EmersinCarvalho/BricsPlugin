@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Managers/RoomCloseManager.cs" Link="RoomCloseManager.cs" />
+    <Compile Include="../../Managers/ServerSelectionStore.cs" Link="ServerSelectionStore.cs" />
     <Compile Include="../../Commands/FecharSalaCommands.cs" Link="FecharSalaCommands.cs" />
     <Compile Include="../../Managers/GameEventManager.cs" Link="GameEventManager.cs" />
     <Compile Include="../../Models/RoomCloseModels.cs" Link="RoomCloseModels.cs" />
