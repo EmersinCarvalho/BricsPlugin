@@ -22,9 +22,17 @@ public sealed class ServerSelectionStore
     {
         InstancePort = instancePort;
         var gamePath = Path.GetFullPath(gameDirectory);
+        // Server.GameDirectory pode apontar para game/ ou diretamente para game/csgo/.
+        var csgoPath = Path.GetFileName(Path.TrimEndingDirectorySeparator(gamePath))
+            .Equals("csgo", StringComparison.OrdinalIgnoreCase)
+            ? gamePath
+            : Path.Combine(gamePath, "csgo");
         var fileName = $"server-selection-{InstancePort}.json";
-        _filePath = Path.Combine(gamePath, "addons", "counterstrikesharp", "data", "Brics", fileName);
-        _legacyFilePath = Path.Combine(gamePath, "csgo", "addons", "counterstrikesharp", "data", "Brics", fileName);
+        _filePath = Path.Combine(csgoPath, "addons", "counterstrikesharp", "data", "Brics", fileName);
+        // Versoes anteriores gravavam na pasta ao lado de csgo/ (ou em csgo/csgo/).
+        _legacyFilePath = Path.Combine(
+            csgoPath == gamePath ? Path.Combine(gamePath, "csgo") : gamePath,
+            "addons", "counterstrikesharp", "data", "Brics", fileName);
     }
 
     public long? Load()

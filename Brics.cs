@@ -105,7 +105,7 @@ public class Brics : BasePlugin
     public override void Load(bool hotReload)
     {
         Console.WriteLine("[Brics] ========================================");
-        Console.WriteLine("[Brics] Iniciando plugin Brics v2.4.5 (Sistema MIX)");
+        Console.WriteLine($"[Brics] Iniciando plugin Brics v{ModuleVersion} (Sistema MIX)");
         Console.WriteLine($"[Brics] DLL carregada: {ModulePath}");
         Console.WriteLine("[Brics] ========================================");
 
