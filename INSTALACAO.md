@@ -65,7 +65,7 @@ css_plugins reload Brics
 Use `css_plugins list`. O console também deve informar:
 
 ```text
-[Brics] Iniciando plugin Brics v2.4.7-rc.2 (Sistema MIX)
+[Brics] Iniciando plugin Brics v2.4.7 (Sistema MIX)
 [Brics] DLL carregada: .../plugins/Brics/Brics.dll
 [Brics] Configuração interna carregada de Cvars/BricsCvars.cs
 [Brics] Plugin carregado com sucesso!
