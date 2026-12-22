@@ -20,7 +20,7 @@ dotnet build Brics.csproj -c Release
 
 Qualquer alteração exige uma nova compilação e a substituição da DLL instalada.
 
-O servidor MIX não exige recompilação. Após instalar, entre com cargo 6 e use
+O servidor MIX não exige recompilação. Após instalar, entre com cargo 3 ou 6 e use
 `!addserver <id>` uma vez. A escolha fica persistida separadamente por porta.
 O arquivo fica em `csgo/addons/counterstrikesharp/data/Brics/server-selection-<porta>.json`.
 Arquivos gravados pelas versões anteriores em `game/addons/...` ou
@@ -65,7 +65,7 @@ css_plugins reload Brics
 Use `css_plugins list`. O console também deve informar:
 
 ```text
-[Brics] Iniciando plugin Brics v2.4.7 (Sistema MIX)
+[Brics] Iniciando plugin Brics v2.4.8 (Sistema MIX)
 [Brics] DLL carregada: .../plugins/Brics/Brics.dll
 [Brics] Configuração interna carregada de Cvars/BricsCvars.cs
 [Brics] Plugin carregado com sucesso!

@@ -64,7 +64,7 @@ namespace Brics.Managers
     {
         public int? GetPlayerRank(string steamId) => rank;
     }
-    public interface IMatchManager { MixState? GetCurrentMix(); }
+    public interface IMatchManager { MixState? GetCurrentMix(); bool SelectServer(long serverId); }
     public static class GameplayBotManager
     {
         public static void ConfigureNoGameplayBots(string context) { }
@@ -111,7 +111,13 @@ namespace Brics.Managers
     public class FakeMatch : IMatchManager
     {
         public MixState? Current { get; set; }
+        public long? SelectedServerId { get; private set; }
         public MixState? GetCurrentMix() => Current;
+        public bool SelectServer(long serverId)
+        {
+            SelectedServerId = serverId;
+            return true;
+        }
     }
     public class FakeLive : IMatchRoundLiveManager
     {

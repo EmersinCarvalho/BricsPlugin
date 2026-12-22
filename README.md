@@ -1,4 +1,4 @@
-# Brics - CS2 Plugin v2.4.7
+# Brics - CS2 Plugin v2.4.8
 
 Encerramento automatico de salas: veja [ROOM-CLOSE.md](ROOM-CLOSE.md) para
 configurar o POST, token privado, fila persistente e retomada de entregas.
@@ -97,7 +97,7 @@ recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 - **ApiToken**: Token de autenticação da API de cargos
 
 #### Sistema MIX
-- **Servidor MIX**: selecionado dentro do jogo com `!addserver <id>` pelo cargo 6
+- **Servidor MIX**: selecionado dentro do jogo com `!addserver <id>` pelos cargos 3 ou 6
 - **MatchApiToken**: Token de autenticação da API de partidas (opcional)
 
 **Nota**: O sistema busca automaticamente a partida atual via endpoint `/sala/partida-atual`
@@ -107,7 +107,7 @@ recarregue o plugin. Alterações em `BricsCvars.cs` exigem recompilação.
 ### Comandos do Sistema MIX (Chat)
 - `!falta` / `!missing` - Mostra quem ainda não conectou
 - `!start` - Força administrativamente o início de uma partida já carregada
-- `!addserver <id>` - Cargo 6 seleciona e salva o servidor MIX desta instância
+- `!addserver <id>` - Cargos 3 e 6 selecionam e salvam o servidor MIX desta instância
 - `!ti` - Cargo 6 mostra todos os seus comandos administrativos
 
 ### Comandos de Chat (Jogadores)
@@ -299,7 +299,10 @@ dotnet build
 
 ## 📝 Changelog
 
-### v2.4.7 (Atual)
+### v2.4.8 (Atual)
+- Jogadores com cargo 3 agora também podem usar o comando `!addserver <id>` (além do cargo 6).
+
+### v2.4.7
 - Conflitos entre seleções de servidor na mesma porta usam a escolha válida mais recente.
 - A transição após o round de faca usa pausa da partida e evita áudio MVP personalizado nessa rodada.
 

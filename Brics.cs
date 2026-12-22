@@ -70,7 +70,7 @@ public class BricsConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.7";
+    public override string ModuleVersion => "2.4.8";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 
@@ -149,7 +149,7 @@ public class Brics : BasePlugin
             Console.WriteLine($"[Brics] Sistema MIX: ATIVO");
             Console.WriteLine(Config.ServerId > 0
                 ? $"[Brics] Servidor MIX selecionado: #{Config.ServerId} | Endpoint: {Config.MatchApiUrl}"
-                : "[Brics] Servidor MIX nao selecionado. Use !addserver <numero> com cargo 6.");
+                : "[Brics] Servidor MIX nao selecionado. Use !addserver <numero> com cargo 3 ou 6.");
             Console.WriteLine($"[Brics] Jogadores necessários: {Config.MinPlayersReady}");
             Console.WriteLine($"[Brics] Inicio automatico por jogadores conectados: ATIVO");
             Console.WriteLine($"[Brics] Comando: !falta (ver quem falta conectar)");

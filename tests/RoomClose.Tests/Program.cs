@@ -122,6 +122,35 @@ await Run("Selecao antiga e migrada do caminho csgo duplicado", async () =>
     await Task.CompletedTask;
 });
 
+await Run("Autorizacao de !addserver permite apenas cargos 3 e 6", () =>
+{
+    using var folder = new Folder();
+    var store = new ServerSelectionStore(folder.Path, 27016);
+    var match = new FakeMatch();
+
+    var cargo3Player = new CCSPlayerController();
+    var cmd3 = new ServerSelectionCommands(match, new FakeCargo(3), store);
+    Check(cmd3.Process(cargo3Player, "!addserver 2") == HookResult.Handled);
+    Check(match.SelectedServerId == 2 && store.Load() == 2);
+
+    var cargo6Player = new CCSPlayerController();
+    var cmd6 = new ServerSelectionCommands(match, new FakeCargo(6), store);
+    Check(cmd6.Process(cargo6Player, "!addserver 4") == HookResult.Handled);
+    Check(match.SelectedServerId == 4 && store.Load() == 4);
+
+    foreach (var deniedRank in new int?[] { null, 1, 2, 4, 5 })
+    {
+        var deniedPlayer = new CCSPlayerController();
+        var cmdDenied = new ServerSelectionCommands(match, new FakeCargo(deniedRank), store);
+        Check(cmdDenied.Process(deniedPlayer, "!addserver 9") == HookResult.Handled);
+        Check(match.SelectedServerId == 4 && store.Load() == 4);
+        Check(deniedPlayer.Messages.Any(m => m.Contains("cargo 3 ou 6", StringComparison.OrdinalIgnoreCase)),
+            $"Cargo {deniedRank} deveria receber mensagem de bloqueio");
+    }
+
+    return Task.CompletedTask;
+});
+
 await Run("IDs seguros, numeros JSON e snapshot imutavel", async () =>
 {
     Check(!RoomClosePayload.IsValidId(0) && !RoomClosePayload.IsValidId(-1));

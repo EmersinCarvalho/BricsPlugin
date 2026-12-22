@@ -51,7 +51,7 @@ contam; SourceTV/GOTV é preservado.
 ## Configuração
 
 Na primeira instalação, nenhum servidor MIX vem selecionado. Um jogador de
-cargo 6 deve executar uma única vez:
+cargo 3 ou 6 deve executar uma única vez:
 
 ```text
 !addserver 2
@@ -87,7 +87,7 @@ SteamIDs em `team1.players` e `team2.players`:
 ## Comandos relacionados
 
 - `!falta` / `!missing`: mostra quem ainda não conectou.
-- `!addserver <id>`: cargo 6 seleciona e persiste o servidor MIX desta instância.
+- `!addserver <id>`: cargos 3 e 6 selecionam e persistem o servidor MIX desta instância.
 - `!start`: força administrativamente a preparação da partida já carregada.
 - `!frr`: força a faca durante a espera pós-troca de mapa.
 - `!cancelar`: cancela a partida e retorna ao aquecimento.

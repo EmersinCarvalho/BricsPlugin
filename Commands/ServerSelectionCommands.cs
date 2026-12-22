@@ -29,9 +29,9 @@ public sealed class ServerSelectionCommands
             return HookResult.Handled;
 
         var cargoId = _cargoManager?.GetPlayerRank(player.SteamID.ToString());
-        if (cargoId != 6)
+        if (cargoId != 3 && cargoId != 6)
         {
-            player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Apenas o cargo mais alto pode selecionar o servidor.");
+            player.PrintToChat($" {ChatColors.Red}[Mix]{ChatColors.Default} Apenas cargos autorizados (cargo 3 ou 6) podem selecionar o servidor.");
             return HookResult.Handled;
         }
 
