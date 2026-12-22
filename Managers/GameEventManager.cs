@@ -51,8 +51,7 @@ public class GameEventManager
         if (_knifeRoundManager == null || !_knifeRoundManager.IsActive)
             return HookResult.Continue;
 
-        var winner = (CsTeam)@event.Winner;
-        Server.NextFrame(() => _knifeRoundManager.OnRoundEnd(winner));
+        _knifeRoundManager.OnRoundEnd((CsTeam)@event.Winner);
 
         return HookResult.Continue;
     }
@@ -142,8 +141,14 @@ public class GameEventManager
         return HookResult.Continue;
     }
 
-    public HookResult OnRoundMvp(EventRoundMvp @event) =>
-        _mvpMusicModule?.OnRoundMvp(@event) ?? HookResult.Continue;
+    public HookResult OnRoundMvp(EventRoundMvp @event)
+    {
+        // Durante a faca, deixe o CS2 tratar o MVP sem agendar audio em entidades do round.
+        if (_knifeRoundManager?.IsActive == true)
+            return HookResult.Continue;
+
+        return _mvpMusicModule?.OnRoundMvp(@event) ?? HookResult.Continue;
+    }
 
     public HookResult OnPlayerDeath(EventPlayerDeath @event)
     {

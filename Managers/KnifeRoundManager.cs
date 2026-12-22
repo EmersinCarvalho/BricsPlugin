@@ -103,11 +103,10 @@ public class KnifeRoundManager : IKnifeRoundManager
     public void OnRoundEnd(CsTeam winnerTeam)
     {
         if (!_isActive || _waitingForSideChoice) return;
-        if (winnerTeam == CsTeam.None || winnerTeam == CsTeam.Spectator) return;
+        if (winnerTeam is not (CsTeam.CounterTerrorist or CsTeam.Terrorist)) return;
 
-        // A faca terminou: invalida callbacks de preparacao que ainda poderiam
-        // executar ApplyKnifeSettings/mp_warmup_end e desfazer a pausa infinita.
-        _flowGeneration++;
+        // Invalide os timers da preparacao antes de sair de round_end.
+        var generation = ++_flowGeneration;
         _knifeWinnerSide = winnerTeam;
         _waitingForSideChoice = true;
 
@@ -115,14 +114,18 @@ public class KnifeRoundManager : IKnifeRoundManager
             ? _matchConfig?.Team1.Name ?? "CT"
             : _matchConfig?.Team2.Name ?? "T";
 
-        Console.WriteLine($"[Brics] [Knife] {winnerName} venceu o round de faca!");
+        Console.WriteLine($"[Brics] [Knife] round_end matchid={_matchConfig?.MatchId} vencedor={winnerTeam}");
+        Server.NextFrame(() =>
+        {
+            if (generation != _flowGeneration || !_waitingForSideChoice)
+                return;
 
-        // Ativa warmup infinito até a escolha do lado
-        Server.ExecuteCommand("mp_warmuptime 999999");
-        Server.ExecuteCommand("mp_warmup_pausetimer 1");
-        Server.ExecuteCommand("mp_warmup_start");
-        Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} ★ {winnerName} venceu o round de faca! ★");
-        Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} Capitão de {ChatColors.Yellow}{winnerName}{ChatColors.Default}: use {ChatColors.Green}!ct{ChatColors.Default} para jogar de CT ou {ChatColors.Green}!tr{ChatColors.Default} para jogar de TR.");
+            // Mantenha o modo competitivo durante a transicao para o proximo freeze time.
+            Server.ExecuteCommand("mp_pause_match");
+            Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} ★ {winnerName} venceu o round de faca! ★");
+            Server.PrintToChatAll($" {ChatColors.Green}[BRICS]{ChatColors.Default} {ChatColors.Yellow}{winnerName}{ChatColors.Default}, use {ChatColors.Green}!ct{ChatColors.Default} para jogar de CT ou {ChatColors.Green}!tr{ChatColors.Default} para jogar de TR.");
+            Console.WriteLine("[Brics] [Knife] Pausa solicitada. Aguardando !ct ou !tr.");
+        });
     }
 
     public bool ChooseSide(CCSPlayerController player, bool chooseCt)
@@ -172,11 +175,12 @@ public class KnifeRoundManager : IKnifeRoundManager
     public void CancelKnifeRound()
     {
         _flowGeneration++;
+        if (_waitingForSideChoice)
+            Server.ExecuteCommand("mp_unpause_match");
         _isActive = false;
         _waitingForSideChoice = false;
         _knifeWinnerSide = CsTeam.None;
         _matchConfig = null;
-        _liveManager?.StopLive();
         Console.WriteLine("[Brics] [Knife] Estado da faca cancelado");
     }
 
@@ -192,8 +196,7 @@ public class KnifeRoundManager : IKnifeRoundManager
         _waitingForSideChoice = false;
         _isActive = false;
 
-        Server.ExecuteCommand("mp_warmup_pausetimer 0");
-        Server.ExecuteCommand("mp_warmup_end");
+        Server.ExecuteCommand("mp_unpause_match");
 
         AddFlowTimer(1.0f, generation, continuation);
     }
@@ -226,7 +229,7 @@ public class KnifeRoundManager : IKnifeRoundManager
         // Se tentar ir para o time errado, força o correto
         if (newTeam != correctTeam)
         {
-            _plugin.AddTimer(0.1f, () =>
+            AddFlowTimer(0.1f, _flowGeneration, () =>
             {
                 if (player.IsValid)
                 {

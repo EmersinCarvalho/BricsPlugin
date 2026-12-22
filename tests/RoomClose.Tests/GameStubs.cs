@@ -10,6 +10,8 @@ namespace CounterStrikeSharp.API
     {
         public static string GameDirectory { get; set; } = string.Empty;
         public static ConcurrentQueue<Action> Frames { get; } = new();
+        public static List<string> Commands { get; } = new();
+        public static void ExecuteCommand(string command) => Commands.Add(command);
         public static void NextFrame(Action action) => Frames.Enqueue(action);
         public static void PrintToChatAll(string _) { }
         public static void DrainFrames() { while (Frames.TryDequeue(out var frame)) frame(); }
@@ -27,12 +29,14 @@ namespace CounterStrikeSharp.API.Core
     {
         public bool IsValid => true;
         public bool IsBot => false;
-        public ulong SteamID => 76561198000000001;
+        public ulong SteamID { get; init; } = 76561198000000001;
+        public string PlayerName => "Teste";
+        public void ChangeTeam(CsTeam team) { }
         public List<string> Messages { get; } = new();
         public void PrintToChat(string message) => Messages.Add(message);
     }
     public class GameEventInfo { }
-    public class EventRoundEnd { public int Winner => 2; }
+    public class EventRoundEnd { public int Winner { get; init; } = 2; }
     public class EventRoundMvp { }
     public class EventItemPurchase { }
     public class EventPlayerDeath { }
@@ -50,7 +54,7 @@ namespace CounterStrikeSharp.API.Modules.Utils
     public enum CsTeam { None, Spectator, Terrorist, CounterTerrorist }
     public static class ChatColors
     {
-        public const string Gold = "", Default = "", Red = "";
+        public const string Gold = "", Default = "", Red = "", Blue = "", Orange = "", Yellow = "", Green = "";
     }
 }
 namespace Brics.Managers
@@ -61,16 +65,29 @@ namespace Brics.Managers
         public int? GetPlayerRank(string steamId) => rank;
     }
     public interface IMatchManager { MixState? GetCurrentMix(); }
-    public interface IKnifeRoundManager
+    public static class GameplayBotManager
     {
-        bool IsActive { get; }
-        void OnRoundEnd(CsTeam team);
-        bool HandlePlayerTeamChange(CCSPlayerController player, CsTeam team);
+        public static void ConfigureNoGameplayBots(string context) { }
+    }
+    public static class MatchTeamGuard
+    {
+        public static void Enforce(MatchApiResponse config, bool team1IsCT, string context) { }
+    }
+    public class FakeMusic : IMvpMusicRoundHandler
+    {
+        public int Calls;
+        public void OnRoundStart() { }
+        public HookResult OnRoundMvp(EventRoundMvp e)
+        {
+            Calls++;
+            return HookResult.Continue;
+        }
     }
     public interface IMatchRoundLiveManager
     {
         bool IsLive { get; }
         bool HasLiveStarted { get; }
+        void StartLive(MatchApiResponse config, bool team1IsCT);
         void StopLive();
         void OnRoundStart();
         bool HandlePlayerTeamChange(CCSPlayerController player, CsTeam team);
@@ -98,6 +115,8 @@ namespace Brics.Managers
     }
     public class FakeLive : IMatchRoundLiveManager
     {
+        public List<bool> Starts { get; } = new();
+        public void StartLive(MatchApiResponse config, bool team1IsCT) => Starts.Add(team1IsCT);
         public bool IsLive { get; set; }
         public bool HasLiveStarted { get; set; }
         public void StopLive() { IsLive = false; HasLiveStarted = false; }

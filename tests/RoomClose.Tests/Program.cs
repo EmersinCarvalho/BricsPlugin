@@ -7,8 +7,60 @@ using Brics.Commands;
 using Brics.Models;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Utils;
 
 var passed = 0;
+foreach (var winner in new[] { CsTeam.CounterTerrorist, CsTeam.Terrorist })
+foreach (var choice in new[] { "!ct", "!tr" })
+await Run($"Faca {winner} escolhe {choice} uma vez", () =>
+{
+    var plugin = new BasePlugin();
+    var knife = new KnifeRoundManager(plugin);
+    var live = new FakeLive();
+    var music = new FakeMusic();
+    knife.SetLiveManager(live);
+    var events = new GameEventManager(plugin, null, knife, live, null, mvpMusicModule: music);
+    var config = State(50).Configuration!;
+    var ct = new CCSPlayerController();
+    var tr = new CCSPlayerController { SteamID = ct.SteamID + 1 };
+    config.Team1.Players.Add(ct.SteamID.ToString(), "CT");
+    config.Team2.Players.Add(tr.SteamID.ToString(), "TR");
+    knife.StartKnifeRound(config);
+    Server.Commands.Clear();
+    events.OnRoundMvp(new EventRoundMvp());
+    events.OnRoundEnd(new EventRoundEnd { Winner = (int)winner });
+    events.OnRoundEnd(new EventRoundEnd { Winner = (int)winner });
+    Check(Server.Commands.Count == 0 && music.Calls == 0);
+    Server.DrainFrames();
+    Check(Server.Commands.SequenceEqual(new[] { "mp_pause_match" }));
+    var side = new SideChoiceCommands(knife);
+    var ctWon = winner == CsTeam.CounterTerrorist;
+    side.ProcessSideChoiceCommand(ctWon ? tr : ct, choice);
+    Check(knife.IsWaitingForSideChoice && Server.Commands.Count == 1);
+    side.ProcessSideChoiceCommand(ctWon ? ct : tr, choice);
+    side.ProcessSideChoiceCommand(ctWon ? ct : tr, choice);
+    foreach (var timer in plugin.Timers.ToArray()) timer();
+    Check(Server.Commands.SequenceEqual(new[] { "mp_pause_match", "mp_unpause_match" }));
+    Check(live.Starts.Single() == (ctWon == (choice == "!ct")));
+    events.OnRoundMvp(new EventRoundMvp());
+    Check(music.Calls == 1);
+    return Task.CompletedTask;
+});
+
+await Run("Cancelamento da faca invalida pausa e timers antigos", () =>
+{
+    var plugin = new BasePlugin();
+    var knife = new KnifeRoundManager(plugin);
+    knife.StartKnifeRound(State(51).Configuration!);
+    knife.OnRoundEnd(CsTeam.Terrorist);
+    knife.CancelKnifeRound();
+    Server.Commands.Clear();
+    Server.DrainFrames();
+    foreach (var timer in plugin.Timers.ToArray()) timer();
+    Check(Server.Commands.Count == 0 && !knife.IsWaitingForSideChoice);
+    return Task.CompletedTask;
+});
+
 await Run("Selecao do servidor persiste na pasta de dados apos reinicio", async () =>
 {
     using var folder = new Folder();
@@ -34,6 +86,24 @@ await Run("Selecao antiga e migrada de game/addons", async () =>
     Check(store.Load() == 3);
     Check(File.Exists(store.FilePath) && new ServerSelectionStore(gameDirectory, 27016).Load() == 3);
     await Task.CompletedTask;
+});
+
+await Run("Alternar 2.4.5 e 2.4.6 preserva a selecao mais recente na mesma porta", () =>
+{
+    using var folder = new Folder();
+    var store = new ServerSelectionStore(folder.Path, 27016);
+    Check(store.Save(2, out _));
+    var canonical = store.FilePath;
+    var old = Path.Combine(folder.Path, "addons", "counterstrikesharp", "data", "Brics", "server-selection-27016.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(old)!);
+    File.SetLastWriteTimeUtc(canonical, DateTime.UtcNow.AddHours(-2));
+    File.WriteAllText(old, "{\"server_id\":3}");
+    File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-1));
+    Check(store.Load() == 3 && store.FilePath == old);
+    Check(store.Save(4, out _) && store.FilePath == canonical);
+    Check(new ServerSelectionStore(folder.Path, 27016).Load() == 4);
+    Check(new ServerSelectionStore(folder.Path, 27017).Load() == null);
+    return Task.CompletedTask;
 });
 
 await Run("Selecao antiga e migrada do caminho csgo duplicado", async () =>

@@ -9,8 +9,9 @@ public sealed class ServerSelectionStore
 {
     private readonly string _filePath;
     private readonly string _legacyFilePath;
+    private readonly bool _changedSelectionPath;
 
-    public string FilePath => _filePath;
+    public string FilePath { get; private set; }
     public int InstancePort { get; }
 
     public ServerSelectionStore()
@@ -29,16 +30,34 @@ public sealed class ServerSelectionStore
             : Path.Combine(gamePath, "csgo");
         var fileName = $"server-selection-{InstancePort}.json";
         _filePath = Path.Combine(csgoPath, "addons", "counterstrikesharp", "data", "Brics", fileName);
+        FilePath = _filePath;
+        _changedSelectionPath = csgoPath != gamePath;
         // Versoes anteriores gravavam na pasta ao lado de csgo/ (ou em csgo/csgo/).
         _legacyFilePath = Path.Combine(
-            csgoPath == gamePath ? Path.Combine(gamePath, "csgo") : gamePath,
+            _changedSelectionPath ? gamePath : Path.Combine(gamePath, "csgo"),
             "addons", "counterstrikesharp", "data", "Brics", fileName);
     }
 
     public long? Load()
     {
+        FilePath = _filePath;
         if (File.Exists(_filePath))
-            return Read(_filePath);
+        {
+            var current = Read(_filePath);
+            if (!_changedSelectionPath || !File.Exists(_legacyFilePath))
+                return current;
+
+            var previous = Read(_legacyFilePath);
+            if (!previous.HasValue || previous == current)
+                return current;
+
+            // Uma troca de versao pode deixar duas selecoes distintas na mesma porta.
+            // Preserve os dois arquivos e respeite a ultima escolha do administrador.
+            if (!current.HasValue || File.GetLastWriteTimeUtc(_legacyFilePath) > File.GetLastWriteTimeUtc(_filePath))
+                FilePath = _legacyFilePath;
+            Console.WriteLine($"[Brics] [Server] Selecao divergente na porta {InstancePort}: atual={current}, anterior={previous}. Usando {FilePath}");
+            return FilePath == _legacyFilePath ? previous : current;
+        }
 
         if (!File.Exists(_legacyFilePath))
             return null;
@@ -46,6 +65,7 @@ public sealed class ServerSelectionStore
         var legacyServerId = Read(_legacyFilePath);
         if (legacyServerId.HasValue)
         {
+            FilePath = _legacyFilePath;
             if (Save(legacyServerId.Value, out var error))
                 Console.WriteLine($"[Brics] [Server] Selecao migrada de {_legacyFilePath} para {_filePath}");
             else
@@ -91,6 +111,7 @@ public sealed class ServerSelectionStore
             var json = JsonSerializer.Serialize(new ServerSelection(serverId), new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(temporaryPath, json);
             File.Move(temporaryPath, _filePath, overwrite: true);
+            FilePath = _filePath;
             return true;
         }
         catch (Exception ex)

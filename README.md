@@ -1,4 +1,4 @@
-# Brics - CS2 Plugin v2.4.6
+# Brics - CS2 Plugin v2.4.7-rc.2
 
 Encerramento automatico de salas: veja [ROOM-CLOSE.md](ROOM-CLOSE.md) para
 configurar o POST, token privado, fila persistente e retomada de entregas.
@@ -299,7 +299,11 @@ dotnet build
 
 ## 📝 Changelog
 
-### v2.4.6 (Atual)
+### v2.4.7-rc.2 (Prévia)
+- Conflitos entre seleções de servidor na mesma porta usam a escolha válida mais recente.
+- A transição após o round de faca usa pausa da partida e evita áudio MVP personalizado nessa rodada.
+
+### v2.4.6
 - Corrigida a persistência de `!addserver` na pasta de dados do CS2.
 - Seleções gravadas nos caminhos antigos são migradas automaticamente.
 

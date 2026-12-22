@@ -70,7 +70,7 @@ public class BricsConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.6";
+    public override string ModuleVersion => "2.4.7-rc.2";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 
@@ -512,6 +512,7 @@ public class Brics : BasePlugin
 
     private void OnMapEnd()
     {
+        _knifeRoundManager?.CancelKnifeRound();
         _demoManager?.StopDemo("fim ou troca de mapa");
         _matchRoundLiveManager?.StopLive();
     }
@@ -774,6 +775,7 @@ public class Brics : BasePlugin
         Console.WriteLine("[Brics] Descarregando plugin...");
         Console.WriteLine("[Brics] ========================================");
         _matchManager?.StopMatchSearch();
+        _knifeRoundManager?.CancelKnifeRound();
         _demoManager?.StopDemo("plugin descarregado");
         _gameEventManager?.Stop();
         _mvpMusicModule?.Dispose();

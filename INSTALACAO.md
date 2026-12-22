@@ -25,7 +25,15 @@ O servidor MIX não exige recompilação. Após instalar, entre com cargo 6 e us
 O arquivo fica em `csgo/addons/counterstrikesharp/data/Brics/server-selection-<porta>.json`.
 Arquivos gravados pelas versões anteriores em `game/addons/...` ou
 `csgo/csgo/addons/...` são migrados automaticamente para a pasta correta na
-primeira inicialização.
+primeira inicialização se ainda não houver arquivo no destino.
+
+Se o diretório do jogo informado pelo servidor for `game/` e existirem IDs
+diferentes em `game/addons/...` e `game/csgo/addons/...` para a mesma porta,
+o plugin usa o arquivo válido com a data de modificação mais recente. Em
+caso de empate, prefere `game/csgo/addons/...`. Confira o ID e o caminho
+no console em `[Brics] [Server] Selecao restaurada`, especialmente após
+restaurar um backup. Para corrigir a escolha, use `!addserver <id>` antes
+da partida.
 
 ## Instalação no servidor CS2
 
@@ -57,7 +65,7 @@ css_plugins reload Brics
 Use `css_plugins list`. O console também deve informar:
 
 ```text
-[Brics] Iniciando plugin Brics v2.4.6 (Sistema MIX)
+[Brics] Iniciando plugin Brics v2.4.7-rc.2 (Sistema MIX)
 [Brics] DLL carregada: .../plugins/Brics/Brics.dll
 [Brics] Configuração interna carregada de Cvars/BricsCvars.cs
 [Brics] Plugin carregado com sucesso!

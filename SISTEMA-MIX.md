@@ -21,6 +21,10 @@ partida retornada pela API.
 9. No mapa competitivo, a pré-faca espera todos os jogadores da configuração.
 10. Quando todos permanecem conectados por 3 segundos, os times são aplicados e
    o round de faca começa.
+11. Na versão de teste `2.4.7-rc.2`, a vitória na faca solicita uma pausa no
+    próximo tempo de congelamento. O CS2 trata o MVP da faca sem música
+    personalizada do Brics. Um jogador do time vencedor escolhe `!ct` ou
+    `!tr` para liberar a pausa e iniciar a preparação da partida.
 
 Jogadores que não pertencem aos times configurados não contam para o limite e
 são removidos antes da troca para o mapa competitivo. Bots jogáveis também não
