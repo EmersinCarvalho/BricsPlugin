@@ -1,4 +1,4 @@
-# Brics - CS2 Plugin v2.4.9
+# Brics - CS2 Plugin v2.4.10
 
 Encerramento automatico de salas: veja [ROOM-CLOSE.md](ROOM-CLOSE.md) para
 configurar o POST, token privado, fila persistente e retomada de entregas.
@@ -299,7 +299,11 @@ dotnet build
 
 ## 📝 Changelog
 
-### v2.4.9 (Atual)
+### v2.4.10 (Atual)
+- Envio dos 4 novos campos de estatísticas individuais em `POST /sala/live-state` (`playerStats`): `plants`, `defuses`, `roundsWon` e `roundsLost` (camelCase), reutilizando diretamente o `RankMatchSnapshot` sem pedidos HTTP adicionais.
+- Compatibilidade total confirmada com o validador atualizado do `dotrak`.
+
+### v2.4.9
 - Sincronização em tempo real do placar e estado da partida com o site MixCS2.pt (`POST /sala/live-state`) para o `LiveMatchCard`.
 - Reutilização do `RankStatsManager` via `GetCurrentSnapshot()` sem alterar o envio oficial de ranking.
 - Fila assíncrona limitada com coalescência, sequência monotónica persistente, recuperação periódica e novos comandos de consola (`brics_live_status` e `brics_live_sync`).

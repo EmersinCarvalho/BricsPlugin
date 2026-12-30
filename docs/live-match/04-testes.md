@@ -44,13 +44,13 @@ Valida compatibilidade completa com transição do round de faca, persistência 
 
 Um harness temporário em Node/tsx utiliza os módulos reais do `dotrak` (`requireBricsLiveStateToken`, `parseLiveMatchStateInput`, `createBricsLiveStateService`, Socket.IO `match:score_updated` e helpers reais do frontend `mergeMatchScoreUpdate` / `resolveTeamInfo` / `resolveScorePresentation`) em memória, **sem** tocar na base de dados de produção (`mixcspt_dotrak`), enquanto o `LiveMatchStateManager` + `LiveMatchApiClient` reais em C# enviam os pedidos HTTP via `--e2e-url`.
 
-## Resultados observados nesta execução
+## Resultados observados na versão `2.4.10`
 
-- `tests/LiveMatch.Tests`: **PASS — 16/16 cenários** (incluiu a correção do bug em `RankStatsManager.RecordRoundEnd`, onde `RoundsPlayed` era incrementado antes de `Team1IsCurrently(winner)` e afetava o fallback MR12 no round 12).
-- `tests/RoomClose.Tests`: **PASS — 37/37 cenários** (round de faca, `!addserver`, autorização cargos 3/6 e outbox durável).
-- **Integração isolada (`--e2e-url` contra harness Node/tsx com módulos reais do `dotrak`):** **PASS** (`E2E_EXIT=0`, 8 eventos Socket.IO emitidos e processados pela lógica real do frontend `mergeMatchScoreUpdate` / `resolveTeamInfo` / `resolveScorePresentation`):
-  - Sala `367` (`de_mirage`, servidor `5`): `warmup (0x0)` → `live r=1 (0 CT x 0 TR)` → `halftime r=12 (8 CT x 4 TR)` → `live r=13 (8 TR x 4 CT)` → `live r=13 (8 TR x 5 CT)` → `finished r=22 (13 TR x 9 CT, winnerTeam=teamA, mvp=Alpha1, 10 jogadores)`.
-  - Sala `368` (`de_inferno`, servidor `6`): partida simultânea totalmente isolada (`live r=1`, `0 TR x 0 CT` → `1 TR x 0 CT`).
-  - Ranking oficial (`FinishAndSendAsync`): preservado em `13 x 9` de forma independente.
+- `tests/LiveMatch.Tests`: **PASS — 17/17 cenários**, incluindo:
+  - `plants` e `defuses` enviados sem gerar pedidos HTTP adicionais.
+  - `roundsWon` e `roundsLost` validados em troca de lados (`8 x 5`), prolongamento (`15 x 12`), restauro de rounds (`2 x 1`) e resultado final (`13 x 9`).
+  - Serialização estrita em **camelCase** (`"plants"`, `"defuses"`, `"roundsWon"`, `"roundsLost"`).
+- `tests/RoomClose.Tests`: **PASS — 37/37 cenários**.
+- **Integração isolada (`--e2e-url` contra harness Node/tsx com o validador atualizado do `dotrak`):** **PASS** (`E2E_EXIT=0`), validando persistência e emissão Socket.IO dos quatro novos campos (`plants`, `defuses`, `roundsWon`, `roundsLost`) em conjunto com o restante payload.
 
 > **Importante:** os resultados desta etapa correspondem a **testes unitários e de integração simulados em ambiente isolado**. A integração **não** deve ser considerada validada em produção até que uma partida controlada em servidor CS2 real confirme todo o fluxo ponta a ponta.

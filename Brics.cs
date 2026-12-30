@@ -81,7 +81,7 @@ public class BricsConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.9";
+    public override string ModuleVersion => "2.4.10";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 

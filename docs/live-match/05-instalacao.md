@@ -1,4 +1,4 @@
-# 05 — Instalação, Atualização e Rollback
+# 05 — Instalação, Atualização e Rollback (`v2.4.10`)
 
 ## Pasta de distribuição
 

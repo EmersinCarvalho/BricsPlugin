@@ -49,6 +49,10 @@ Baseado em `brics-live-state.types.ts` e `brics-live-state.validation.ts`:
       "assists": 3,
       "headshots": 7,
       "damage": 1490,
+      "plants": 1,
+      "defuses": 1,
+      "roundsWon": 8,
+      "roundsLost": 4,
       "mvps": 2,
       "alive": true
     }
@@ -92,6 +96,13 @@ Baseado em `brics-live-state.types.ts` e `brics-live-state.validation.ts`:
 | `5xx` / timeout / erro de rede | Retry até `LiveMatchMaxRetries` com backoff (`1s`, `2s`, `4s`). Se esgotar, ativa recuperação periódica; se for `finished`, grava fallback local em `live_state_failed/`. |
 | `401` / `403` / `400` / `404` / `409` / `422` | Erro não recuperável para aquele pedido — não entra em loop de retry. Se for `finished`, grava fallback em `live_state_failed/`. |
 
-## Alinhamento e limitações conhecidas do contrato atual
+## Alinhamento total com o contrato atualizado (`v2.4.10`)
 
-O `RankMatchSnapshot` interno do plugin também recolhe `Plants`, `Defuses`, `RoundsWon` e `RoundsLost`, mas o validador atual do backend (`parsePlayerStats` em `brics-live-state.validation.ts`) aceita e persiste apenas: `steamId`, `name`, `apiTeam`, `kills`, `deaths`, `assists`, `headshots`, `damage`, `mvps` e `alive`. O plugin envia exatamente os campos aceites pelo backend, sem alterar o código do `dotrak`.
+A partir da versão `2.4.10`, o plugin envia integralmente os quatro campos adicionais já suportados pelo validador atualizado `parsePlayerStats` (`brics-live-state.validation.ts`) e pelo tipo `LiveMatchPlayerStat` (`rooms.realtime.ts`) no `dotrak`:
+
+- `plants` (inteiro não negativo)
+- `defuses` (inteiro não negativo)
+- `roundsWon` (inteiro não negativo)
+- `roundsLost` (inteiro não negativo)
+
+Todos são serializados em **camelCase** no mesmo pedido HTTP enviado no fim de cada round/evento de estado, sem pedidos HTTP adicionais. O envio oficial de ranking (`POST /api/ranks/matches/end`) permanece inalterado.

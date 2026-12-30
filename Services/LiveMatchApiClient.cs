@@ -65,7 +65,7 @@ public sealed class LiveMatchApiClient : ILiveMatchApiClient
             MaxResponseContentBufferSize = 64 * 1024
         };
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BricsPlugin/2.4.9");
+        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BricsPlugin/2.4.10");
 
         if (!Uri.TryCreate(options.ApiUrl?.Trim(), UriKind.Absolute, out var endpointUri) ||
             !string.IsNullOrEmpty(endpointUri.UserInfo) ||

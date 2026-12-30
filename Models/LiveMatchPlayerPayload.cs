@@ -36,6 +36,22 @@ public sealed class LiveMatchPlayerPayload
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Damage { get; init; }
 
+    [JsonPropertyName("plants")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Plants { get; init; }
+
+    [JsonPropertyName("defuses")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Defuses { get; init; }
+
+    [JsonPropertyName("roundsWon")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RoundsWon { get; init; }
+
+    [JsonPropertyName("roundsLost")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RoundsLost { get; init; }
+
     [JsonPropertyName("mvps")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Mvps { get; init; }

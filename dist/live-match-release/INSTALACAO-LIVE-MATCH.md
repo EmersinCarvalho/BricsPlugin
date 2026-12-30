@@ -1,6 +1,6 @@
 # Instalação — BricsPlugin Live Match (`POST /sala/live-state`)
 
-Este pacote contém o build Release do `BricsPlugin` com suporte à sincronização em tempo real do placar para o `LiveMatchCard` do MixCS2.pt.
+Este pacote contém o build Release `v2.4.10` do `BricsPlugin` com suporte à sincronização em tempo real do placar e estatísticas individuais (`plants`, `defuses`, `roundsWon`, `roundsLost`) para o `LiveMatchCard` do MixCS2.pt.
 
 > Nenhum servidor ativo foi alterado automaticamente. Siga os passos abaixo após backup.
 

@@ -1222,6 +1222,10 @@ public sealed class LiveMatchStateManager : ILiveMatchStateManager
                     Assists = Math.Max(0, p.Assists),
                     Headshots = Math.Max(0, p.Headshots),
                     Damage = Math.Max(0, p.Damage),
+                    Plants = Math.Max(0, p.Plants),
+                    Defuses = Math.Max(0, p.Defuses),
+                    RoundsWon = Math.Max(0, p.RoundsWon),
+                    RoundsLost = Math.Max(0, p.RoundsLost),
                     Mvps = Math.Max(0, p.Mvps),
                     Alive = runtime != null ? runtime.Alive && runtime.Connected : null
                 });
@@ -1248,6 +1252,10 @@ public sealed class LiveMatchStateManager : ILiveMatchStateManager
                         Assists = 0,
                         Headshots = 0,
                         Damage = 0,
+                        Plants = 0,
+                        Defuses = 0,
+                        RoundsWon = 0,
+                        RoundsLost = 0,
                         Mvps = 0,
                         Alive = runtime != null ? runtime.Alive && runtime.Connected : null
                     });
@@ -1311,6 +1319,8 @@ public sealed class LiveMatchStateManager : ILiveMatchStateManager
                 sb.Append(';').Append(p.SteamId).Append(':')
                   .Append(p.Kills).Append('/').Append(p.Deaths).Append('/').Append(p.Assists)
                   .Append('/').Append(p.Headshots).Append('/').Append(p.Damage)
+                  .Append('/').Append(p.Plants).Append('/').Append(p.Defuses)
+                  .Append('/').Append(p.RoundsWon).Append('/').Append(p.RoundsLost)
                   .Append('/').Append(p.Mvps).Append('/').Append(p.Alive);
             }
         }

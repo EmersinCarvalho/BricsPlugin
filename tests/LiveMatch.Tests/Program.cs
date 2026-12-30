@@ -110,6 +110,10 @@ await Run("Inicio 0x0, vitorias T1/T2, intervalo 8x4 e troca CT/TR sem inverter 
     await WaitUntil(() => handler.Payloads.Count >= 6);
     var r13 = handler.Payloads[5];
     Check(r13.TeamA.Score == 8 && r13.TeamB.Score == 5 && r13.TeamA.Side == "TR" && r13.TeamB.Side == "CT");
+    var r13T1 = r13.PlayerStats!.Single(p => p.SteamId == "76561198000000101");
+    var r13T2 = r13.PlayerStats!.Single(p => p.SteamId == "76561198000000201");
+    Check(r13T1.RoundsWon == 8 && r13T1.RoundsLost == 5);
+    Check(r13T2.RoundsWon == 5 && r13T2.RoundsLost == 8);
 });
 
 await Run("Empate 12x12 e prolongamento preservam placar e lados", async () =>
@@ -140,6 +144,10 @@ await Run("Empate 12x12 e prolongamento preservam placar e lados", async () =>
     live.OnRoundStart();
     await WaitUntil(() => handler.Payloads.Last().TeamA.Side == "CT");
     Check(handler.Payloads.Last().Status == "overtime" && handler.Payloads.Last().TeamA.Score == 15 && handler.Payloads.Last().TeamB.Score == 12);
+    var otT1 = handler.Payloads.Last().PlayerStats!.Single(p => p.SteamId == "76561198000000101");
+    var otT2 = handler.Payloads.Last().PlayerStats!.Single(p => p.SteamId == "76561198000000201");
+    Check(otT1.RoundsWon == 15 && otT1.RoundsLost == 12);
+    Check(otT2.RoundsWon == 12 && otT2.RoundsLost == 15);
 });
 
 await Run("Resultado final 13x9 envia finished, MVP e preserva envio oficial de ranking", async () =>
@@ -174,6 +182,10 @@ await Run("Resultado final 13x9 envia finished, MVP e preserva envio oficial de 
     Check(fin.Status == "finished" && fin.WinnerTeam == "teamA");
     Check(fin.TeamA.Score == 13 && fin.TeamB.Score == 9);
     Check(fin.Mvp != null && fin.Mvp.SteamId == "76561198000000101");
+    var finT1 = fin.PlayerStats!.Single(p => p.SteamId == "76561198000000101");
+    var finT2 = fin.PlayerStats!.Single(p => p.SteamId == "76561198000000201");
+    Check(finT1.RoundsWon == 13 && finT1.RoundsLost == 9);
+    Check(finT2.RoundsWon == 9 && finT2.RoundsLost == 13);
     Check(rankApi.Sent.Count == 1 && rankApi.Sent[0].Team1Rounds == 13 && rankApi.Sent[0].Team2Rounds == 9);
     _ = match; _ = liveRound;
 });
@@ -322,6 +334,10 @@ await Run("Restauro de round reconcilia placar para baixo e envia nova sequence"
     await WaitUntil(() => handler.Payloads.Count >= 3);
     Check(handler.Payloads.Last().TeamA.Score == 2 && handler.Payloads.Last().TeamB.Score == 1);
     Check(handler.Payloads.Last().Sequence > handler.Payloads[1].Sequence);
+    var resT1 = handler.Payloads.Last().PlayerStats!.Single(p => p.SteamId == "76561198000000101");
+    var resT2 = handler.Payloads.Last().PlayerStats!.Single(p => p.SteamId == "76561198000000201");
+    Check(resT1.RoundsWon == 2 && resT1.RoundsLost == 1);
+    Check(resT2.RoundsWon == 1 && resT2.RoundsLost == 2);
 });
 
 await Run("Duas instancias simultaneas nao misturam estado nem sequencia", async () =>
@@ -513,6 +529,56 @@ await Run("HTTP 429 respeita Retry-After e encerra com DisposeAsync sem travar",
     Check(live.GetDiagnosticStatus().Contains("200:APPLIED"));
 });
 
+await Run("Plants, defuses, roundsWon/roundsLost e serializacao camelCase sem HTTP extra", async () =>
+{
+    using var temp = new TempDir();
+    var rawJsonBodies = new ConcurrentQueue<string>();
+    var handler = new RecordingHandler(req =>
+    {
+        if (req.Content != null)
+            rawJsonBodies.Enqueue(req.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"success\":true,\"data\":{\"applied\":true,\"ignored\":false}}", Encoding.UTF8, "application/json")
+        };
+    });
+    var cfg = MakeConfig(382, "de_mirage");
+    var players = MakePlayers(cfg, team1IsCt: true);
+    var rank = new RankStatsManager(new FakeRankApiClient(), enabled: true);
+    await using var live = CreateManager(temp.Path, handler, rank, new FakeGameState(players));
+
+    rank.StartMatch(cfg, team1IsCT: true);
+    live.OnMatchLiveStarted(cfg, 5, team1IsCT: true);
+    await WaitUntil(() => handler.Payloads.Count >= 1);
+
+    // Eventos de plant e defuse NAO disparam HTTP extra — apenas o fim do round envia o snapshot completo.
+    rank.RecordBombPlanted(new EventBombPlanted { Userid = players[5] }); // Team2 (TR) planta
+    rank.RecordBombPlanted(new EventBombPlanted { Userid = players[5] });
+    rank.RecordBombDefused(new EventBombDefused { Userid = players[0] }); // Team1 (CT) defusa
+    await Task.Delay(50);
+    Check(handler.Payloads.Count == 1, $"Plant/defuse nao deve gerar HTTP extra; count={handler.Payloads.Count}");
+
+    rank.RecordRoundEnd(new EventRoundEnd { Winner = (int)CsTeam.CounterTerrorist });
+    live.QueueRoundEndUpdate();
+    await WaitUntil(() => handler.Payloads.Count >= 2);
+    Check(handler.Payloads.Count == 2);
+
+    var p1 = handler.Payloads[1].PlayerStats!.Single(p => p.SteamId == "76561198000000101");
+    var p2 = handler.Payloads[1].PlayerStats!.Single(p => p.SteamId == "76561198000000201");
+    Check(p1.Plants == 0 && p1.Defuses == 1 && p1.RoundsWon == 1 && p1.RoundsLost == 0);
+    Check(p2.Plants == 2 && p2.Defuses == 0 && p2.RoundsWon == 0 && p2.RoundsLost == 1);
+
+    // Valida serializacao exata em camelCase no JSON bruto enviado ao backend.
+    var rawJson = rawJsonBodies.Last();
+    Check(rawJson.Contains("\"plants\":0") && rawJson.Contains("\"defuses\":1"));
+    Check(rawJson.Contains("\"plants\":2") && rawJson.Contains("\"defuses\":0"));
+    Check(rawJson.Contains("\"roundsWon\":1") && rawJson.Contains("\"roundsLost\":0"));
+    Check(rawJson.Contains("\"roundsWon\":0") && rawJson.Contains("\"roundsLost\":1"));
+    Check(!rawJson.Contains("\"rounds_won\"") && !rawJson.Contains("\"rounds_lost\""));
+    Check(!rawJson.Contains("\"Plants\"") && !rawJson.Contains("\"Defuses\""));
+    Check(!rawJson.Contains("\"RoundsWon\"") && !rawJson.Contains("\"RoundsLost\""));
+});
+
 Console.WriteLine($"PASS: {passed} cenarios de LiveMatch.");
 return 0;
 
@@ -544,7 +610,10 @@ async Task RunIsolatedE2E(string baseUrl, string token)
     live1.OnMatchLiveStarted(cfg1, 5, team1IsCT: true);
     await Task.Delay(120);
 
-    // 1st half -> 8x4
+    // 1st half -> 8x4 (inclui plants e defuses para validar no backend dotrak)
+    rank1.RecordBombPlanted(new EventBombPlanted { Userid = players1[5] }); // Beta1 planta
+    rank1.RecordBombPlanted(new EventBombPlanted { Userid = players1[5] });
+    rank1.RecordBombDefused(new EventBombDefused { Userid = players1[0] }); // Alpha1 defusa
     for (var i = 0; i < 8; i++) rank1.RecordRoundEnd(new EventRoundEnd { Winner = (int)CsTeam.CounterTerrorist });
     for (var i = 0; i < 4; i++) rank1.RecordRoundEnd(new EventRoundEnd { Winner = (int)CsTeam.Terrorist });
     live1.QueueRoundEndUpdate();
@@ -575,6 +644,8 @@ async Task RunIsolatedE2E(string baseUrl, string token)
     await Task.Delay(150);
 
     // Finish Room 367 -> 13x9 (Team1 wins 5 more, Team2 wins 4 more)
+    rank1.RecordBombPlanted(new EventBombPlanted { Userid = players1[0] }); // Alpha1 planta (agora TR)
+    rank1.RecordBombDefused(new EventBombDefused { Userid = players1[5] }); // Beta1 defusa (agora CT)
     rank1.RecordPlayerDeath(new EventPlayerDeath { Attacker = players1[0], Userid = players1[5], Headshot = true });
     rank1.RecordRoundMvp(new EventRoundMvp { Userid = players1[0] });
     for (var i = 0; i < 5; i++) rank1.RecordRoundEnd(new EventRoundEnd { Winner = (int)CsTeam.Terrorist }); // Team1 (TR) = 13
