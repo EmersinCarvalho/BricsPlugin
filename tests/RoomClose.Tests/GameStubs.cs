@@ -37,7 +37,7 @@ namespace CounterStrikeSharp.API.Core
     }
     public class GameEventInfo { }
     public class EventRoundEnd { public int Winner { get; init; } = 2; }
-    public class EventRoundMvp { }
+    public class EventRoundMvp { public CCSPlayerController? Userid { get; init; } }
     public class EventItemPurchase { }
     public class EventPlayerDeath { }
     public class EventPlayerHurt { }
@@ -92,10 +92,29 @@ namespace Brics.Managers
         void OnRoundStart();
         bool HandlePlayerTeamChange(CCSPlayerController player, CsTeam team);
     }
+    public interface ILiveMatchStateManager : IAsyncDisposable
+    {
+        bool IsEnabled { get; }
+        void OnMatchLoaded(MixState mix, string? currentMap);
+        void OnWarmupStarted(MixState? mix, string? currentMap);
+        void OnMatchLiveStarted(MatchApiResponse config, long serverId, bool team1IsCT);
+        void OnRoundStart();
+        void QueueRoundEndUpdate();
+        void QueuePauseStateChanged(bool isPaused);
+        void QueueMatchFinished();
+        void QueueMatchCancelled(string reason);
+        void OnPlayerConnectionChanged();
+        void OnMatchReset();
+        string GetDiagnosticStatus();
+        string RequestManualSync();
+    }
     public interface IWarmupManager { HookResult OnItemPurchase(EventItemPurchase e, GameEventInfo i); }
     public interface IRankStatsManager
     {
         void RecordRoundEnd(EventRoundEnd e);
+        void RecordRoundMvp(EventRoundMvp e);
+        RankMatchSnapshot? GetCurrentSnapshot();
+        bool TryReconcileRoundRestore(int team1Rounds, int team2Rounds);
         Task FinishAndSendAsync();
         void RecordPlayerDeath(EventPlayerDeath e);
         void RecordPlayerHurt(EventPlayerHurt e);
@@ -134,6 +153,9 @@ namespace Brics.Managers
         public int Finished;
         public Task FinishAndSendAsync() { Finished++; return Task.CompletedTask; }
         public void RecordRoundEnd(EventRoundEnd e) { }
+        public void RecordRoundMvp(EventRoundMvp e) { }
+        public RankMatchSnapshot? GetCurrentSnapshot() => null;
+        public bool TryReconcileRoundRestore(int team1Rounds, int team2Rounds) => false;
         public void RecordPlayerDeath(EventPlayerDeath e) { }
         public void RecordPlayerHurt(EventPlayerHurt e) { }
         public void RecordBombPlanted(EventBombPlanted e) { }

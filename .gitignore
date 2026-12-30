@@ -3,3 +3,5 @@ obj/RoomCloseRelease/
 tests/**/bin/
 tests/**/obj/
 **/room_close_outbox/
+**/live_state_failed/
+**/live_state_seq/

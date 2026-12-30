@@ -49,6 +49,7 @@ public class MatchManager : IMatchManager
     private readonly SemaphoreSlim _matchLoadGate = new(1, 1);
     private Action<MatchApiResponse>? _onMatchReadyCallback;
     private Action<long, long>? _onMatchReplacementCallback;
+    private Action<MixState>? _onMatchLoadedCallback;
     private string? _currentMapName;
     private bool _automaticStartScheduled;
     private bool _replacementScheduled;
@@ -86,6 +87,11 @@ public class MatchManager : IMatchManager
     public void SetOnMatchReplacementCallback(Action<long, long> callback)
     {
         _onMatchReplacementCallback = callback;
+    }
+
+    public void SetOnMatchLoadedCallback(Action<MixState> callback)
+    {
+        _onMatchLoadedCallback = callback;
     }
 
     public void SetCurrentMap(string mapName)
@@ -352,6 +358,8 @@ public class MatchManager : IMatchManager
                 };
 
                 Console.WriteLine($"[Brics] [Mix] Partida #{matchConfig.MatchId} carregada; aguardando jogadores conectados");
+                var loadedMix = _currentMix;
+                _onMatchLoadedCallback?.Invoke(loadedMix);
                 Server.NextFrame(() =>
                 {
                     Server.PrintToChatAll($" {ChatColors.Gold}[Mix]{ChatColors.Default} Partida carregada: {matchConfig.Team1.Name} vs {matchConfig.Team2.Name}");
@@ -641,6 +649,7 @@ public class MatchManager : IMatchManager
 
             _currentMix = state;
             Console.WriteLine($"[Brics] [Mix] Estado do MIX restaurado: partida #{state.MatchId}");
+            _onMatchLoadedCallback?.Invoke(state);
             return true;
         }
         catch (Exception ex)

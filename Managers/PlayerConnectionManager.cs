@@ -11,6 +11,7 @@ public class PlayerConnectionManager
     private readonly IWarmupManager? _warmupManager;
     private readonly IMatchManager? _matchManager;
     private readonly MvpMusicModule? _mvpMusicModule;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
 
     public PlayerConnectionManager(
         BasePlugin plugin,
@@ -18,7 +19,8 @@ public class PlayerConnectionManager
         ICargoManager? cargoManager,
         IWarmupManager? warmupManager,
         IMatchManager? matchManager,
-        MvpMusicModule? mvpMusicModule = null)
+        MvpMusicModule? mvpMusicModule = null,
+        ILiveMatchStateManager? liveMatchStateManager = null)
     {
         _plugin = plugin;
         _welcomeManager = welcomeManager;
@@ -26,6 +28,7 @@ public class PlayerConnectionManager
         _warmupManager = warmupManager;
         _matchManager = matchManager;
         _mvpMusicModule = mvpMusicModule;
+        _liveMatchStateManager = liveMatchStateManager;
     }
 
     public void OnClientConnected(int playerSlot)
@@ -78,6 +81,7 @@ public class PlayerConnectionManager
 
         Console.WriteLine($"[Brics] PlayerConnectFull: {player.PlayerName}");
         _ = _matchManager?.RefreshConnectedPlayers();
+        _liveMatchStateManager?.OnPlayerConnectionChanged();
         return HookResult.Continue;
     }
 
@@ -92,5 +96,6 @@ public class PlayerConnectionManager
 
         Console.WriteLine($"[Brics] Jogador desconectado: {player.PlayerName}");
         _warmupManager?.OnHumanPlayerDisconnected();
+        _liveMatchStateManager?.OnPlayerConnectionChanged();
     }
 }

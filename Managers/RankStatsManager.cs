@@ -14,6 +14,9 @@ public interface IRankStatsManager
     void RecordBombPlanted(EventBombPlanted @event);
     void RecordBombDefused(EventBombDefused @event);
     void RecordRoundEnd(EventRoundEnd @event);
+    void RecordRoundMvp(EventRoundMvp @event);
+    RankMatchSnapshot? GetCurrentSnapshot();
+    bool TryReconcileRoundRestore(int team1Rounds, int team2Rounds);
     Task FinishAndSendAsync();
     void Reset();
 }
@@ -25,6 +28,7 @@ public class RankStatsManager : IRankStatsManager
     private RankMatchPayload? _currentMatch;
     private MatchApiResponse? _matchConfig;
     private bool _team1IsCT;
+    private readonly Dictionary<string, int> _playerMvps = new(StringComparer.Ordinal);
 
     public bool IsTracking => _enabled && _currentMatch != null;
 
@@ -41,6 +45,7 @@ public class RankStatsManager : IRankStatsManager
 
         _matchConfig = config;
         _team1IsCT = team1IsCT;
+        _playerMvps.Clear();
         _currentMatch = new RankMatchPayload
         {
             MatchId = config.MatchId,
@@ -127,8 +132,8 @@ public class RankStatsManager : IRankStatsManager
         if (winner != CsTeam.CounterTerrorist && winner != CsTeam.Terrorist)
             return;
 
-        _currentMatch.RoundsPlayed++;
         var team1Won = Team1IsCurrently(winner);
+        _currentMatch.RoundsPlayed++;
         if (team1Won)
             _currentMatch.Team1Rounds++;
         else
@@ -161,10 +166,100 @@ public class RankStatsManager : IRankStatsManager
         await _rankApiClient.SendMatchStatsAsync(payload);
     }
 
+    public void RecordRoundMvp(EventRoundMvp @event)
+    {
+        if (!IsTracking)
+            return;
+
+        var player = @event.Userid;
+        if (player == null || !player.IsValid || player.IsBot)
+            return;
+
+        var steamId = player.SteamID.ToString();
+        if (string.IsNullOrWhiteSpace(steamId))
+            return;
+
+        _playerMvps[steamId] = _playerMvps.TryGetValue(steamId, out var count) ? count + 1 : 1;
+    }
+
+    public RankMatchSnapshot? GetCurrentSnapshot()
+    {
+        if (!IsTracking || _currentMatch == null)
+            return null;
+
+        var team1IsCurrentlyCt = Team1IsCurrently(CsTeam.CounterTerrorist);
+        var players = new List<RankPlayerSnapshot>(_currentMatch.Players.Count);
+        foreach (var p in _currentMatch.Players)
+        {
+            _playerMvps.TryGetValue(p.SteamId, out var mvps);
+            players.Add(new RankPlayerSnapshot(
+                SteamId: p.SteamId,
+                Name: p.Name,
+                ApiTeam: p.ApiTeam,
+                Kills: p.Kills,
+                Deaths: p.Deaths,
+                Assists: p.Assists,
+                Headshots: p.Headshots,
+                Damage: p.Damage,
+                Plants: p.Plants,
+                Defuses: p.Defuses,
+                Mvps: mvps,
+                RoundsWon: p.RoundsWon,
+                RoundsLost: p.RoundsLost));
+        }
+
+        return new RankMatchSnapshot(
+            MatchId: _currentMatch.MatchId,
+            Map: _currentMatch.Map,
+            Team1Name: _currentMatch.Team1Name,
+            Team2Name: _currentMatch.Team2Name,
+            Team1IsCtStart: _currentMatch.Team1IsCtStart,
+            Team1IsCurrentlyCt: team1IsCurrentlyCt,
+            StartedAtUtc: _currentMatch.StartedAt,
+            RoundsPlayed: _currentMatch.RoundsPlayed,
+            Team1Rounds: _currentMatch.Team1Rounds,
+            Team2Rounds: _currentMatch.Team2Rounds,
+            Players: players);
+    }
+
+    public bool TryReconcileRoundRestore(int team1Rounds, int team2Rounds)
+    {
+        if (!IsTracking || _currentMatch == null)
+            return false;
+
+        if (team1Rounds < 0 || team2Rounds < 0)
+            return false;
+
+        var newTotal = team1Rounds + team2Rounds;
+        if (newTotal >= _currentMatch.RoundsPlayed)
+            return false;
+
+        _currentMatch.Team1Rounds = team1Rounds;
+        _currentMatch.Team2Rounds = team2Rounds;
+        _currentMatch.RoundsPlayed = newTotal;
+
+        foreach (var player in _currentMatch.Players)
+        {
+            if (player.ApiTeam == "team1")
+            {
+                player.RoundsWon = team1Rounds;
+                player.RoundsLost = team2Rounds;
+            }
+            else if (player.ApiTeam == "team2")
+            {
+                player.RoundsWon = team2Rounds;
+                player.RoundsLost = team1Rounds;
+            }
+        }
+
+        return true;
+    }
+
     public void Reset()
     {
         _currentMatch = null;
         _matchConfig = null;
+        _playerMvps.Clear();
     }
 
     private RankPlayerStatsPayload EnsurePlayer(CCSPlayerController player)
@@ -229,27 +324,83 @@ public class RankStatsManager : IRankStatsManager
         return string.Empty;
     }
 
-    private bool Team1IsCurrently(CsTeam team)
+    public static bool ResolveTeam1IsCurrentlyCt(
+        MatchApiResponse? matchConfig,
+        bool team1IsCtStart,
+        int roundsPlayed,
+        int maxRounds,
+        int overtimeMaxRounds,
+        IReadOnlyCollection<(string SteamId, CsTeam Team)> activePlayers)
     {
-        if (_matchConfig != null)
+        if (matchConfig != null && activePlayers.Count > 0)
         {
-            var team1PlayersOnWinnerSide = 0;
-            var team2PlayersOnWinnerSide = 0;
+            var votesTeam1IsCt = 0;
+            var votesTeam1IsT = 0;
 
-            foreach (var player in Utilities.GetPlayers().Where(player => player != null && player.IsValid && !player.IsBot && player.Team == team))
+            foreach (var (steamId, side) in activePlayers)
             {
-                var steamId = player.SteamID.ToString();
-                if (_matchConfig.Team1.Players.ContainsKey(steamId))
-                    team1PlayersOnWinnerSide++;
-                else if (_matchConfig.Team2.Players.ContainsKey(steamId))
-                    team2PlayersOnWinnerSide++;
+                if (side != CsTeam.CounterTerrorist && side != CsTeam.Terrorist)
+                    continue;
+
+                if (matchConfig.Team1.Players.ContainsKey(steamId))
+                {
+                    if (side == CsTeam.CounterTerrorist) votesTeam1IsCt++;
+                    else votesTeam1IsT++;
+                }
+                else if (matchConfig.Team2.Players.ContainsKey(steamId))
+                {
+                    if (side == CsTeam.Terrorist) votesTeam1IsCt++;
+                    else votesTeam1IsT++;
+                }
             }
 
-            if (team1PlayersOnWinnerSide != team2PlayersOnWinnerSide)
-                return team1PlayersOnWinnerSide > team2PlayersOnWinnerSide;
+            if (votesTeam1IsCt != votesTeam1IsT)
+                return votesTeam1IsCt > votesTeam1IsT;
         }
 
-        return _team1IsCT
+        if (maxRounds >= 2)
+        {
+            var half = Math.Max(1, maxRounds / 2);
+            if (roundsPlayed < half)
+                return team1IsCtStart;
+            if (roundsPlayed < maxRounds)
+                return !team1IsCtStart;
+
+            var otHalf = Math.Max(1, overtimeMaxRounds / 2);
+            var otRounds = roundsPlayed - maxRounds;
+            var otHalfIndex = otRounds / otHalf;
+            var flips = (otHalfIndex + 1) / 2;
+            return flips % 2 == 0 ? !team1IsCtStart : team1IsCtStart;
+        }
+
+        return team1IsCtStart;
+    }
+
+    private bool Team1IsCurrently(CsTeam team)
+    {
+        var active = new List<(string SteamId, CsTeam Team)>();
+        try
+        {
+            foreach (var player in Utilities.GetPlayers())
+            {
+                if (player == null || !player.IsValid || player.IsBot)
+                    continue;
+                active.Add((player.SteamID.ToString(), player.Team));
+            }
+        }
+        catch
+        {
+        }
+
+        var team1IsCt = ResolveTeam1IsCurrentlyCt(
+            _matchConfig,
+            _team1IsCT,
+            _currentMatch?.RoundsPlayed ?? 0,
+            maxRounds: 24,
+            overtimeMaxRounds: 6,
+            active);
+
+        return team1IsCt
             ? team == CsTeam.CounterTerrorist
             : team == CsTeam.Terrorist;
     }

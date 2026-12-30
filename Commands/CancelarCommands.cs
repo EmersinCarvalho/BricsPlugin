@@ -13,6 +13,7 @@ public class CancelarCommands
     private readonly IKnifeRoundManager? _knifeRoundManager;
     private readonly IMatchRoundLiveManager? _matchRoundLiveManager;
     private readonly IRankStatsManager? _rankStatsManager;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
 
     public CancelarCommands(
         IMatchManager? matchManager,
@@ -20,7 +21,8 @@ public class CancelarCommands
         IWarmupManager? warmupManager,
         IKnifeRoundManager? knifeRoundManager = null,
         IMatchRoundLiveManager? matchRoundLiveManager = null,
-        IRankStatsManager? rankStatsManager = null)
+        IRankStatsManager? rankStatsManager = null,
+        ILiveMatchStateManager? liveMatchStateManager = null)
     {
         _matchManager = matchManager;
         _cargoManager = cargoManager;
@@ -28,6 +30,7 @@ public class CancelarCommands
         _knifeRoundManager = knifeRoundManager;
         _matchRoundLiveManager = matchRoundLiveManager;
         _rankStatsManager = rankStatsManager;
+        _liveMatchStateManager = liveMatchStateManager;
     }
 
     public HookResult ProcessCancelarCommand(CCSPlayerController? player, string mensagem)
@@ -51,6 +54,8 @@ public class CancelarCommands
         Server.PrintToChatAll($" {ChatColors.Red}[BRICS]{ChatColors.Default} Partida cancelada por {ChatColors.Gold}{player.PlayerName}{ChatColors.Default}. Reiniciando aquecimento...");
         Console.WriteLine($"[Brics] Partida cancelada por {player.PlayerName}");
 
+        _liveMatchStateManager?.QueueMatchCancelled($"cancelada por {player.PlayerName}");
+
         if (_rankStatsManager?.IsTracking == true)
         {
             Console.WriteLine("[Brics] [Ranks] Enviando estatisticas parciais da partida cancelada");
@@ -65,6 +70,8 @@ public class CancelarCommands
             $"Partida cancelada por {player.PlayerName}",
             announce: false,
             demoFinalizationTimeout: TimeSpan.FromSeconds(10));
+
+        _liveMatchStateManager?.OnMatchReset();
 
         return HookResult.Handled;
     }

@@ -1,0 +1,9 @@
+{
+  "LiveMatchEnabled": true,
+  "LiveMatchApiUrl": "",
+  "LiveMatchApiToken": "",
+  "LiveMatchSyncIntervalSeconds": 30,
+  "LiveMatchTimeoutSeconds": 5,
+  "LiveMatchMaxRetries": 3,
+  "LiveMatchDebug": false
+}

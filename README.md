@@ -1,4 +1,4 @@
-# Brics - CS2 Plugin v2.4.8
+# Brics - CS2 Plugin v2.4.9
 
 Encerramento automatico de salas: veja [ROOM-CLOSE.md](ROOM-CLOSE.md) para
 configurar o POST, token privado, fila persistente e retomada de entregas.
@@ -299,7 +299,13 @@ dotnet build
 
 ## 📝 Changelog
 
-### v2.4.8 (Atual)
+### v2.4.9 (Atual)
+- Sincronização em tempo real do placar e estado da partida com o site MixCS2.pt (`POST /sala/live-state`) para o `LiveMatchCard`.
+- Reutilização do `RankStatsManager` via `GetCurrentSnapshot()` sem alterar o envio oficial de ranking.
+- Fila assíncrona limitada com coalescência, sequência monotónica persistente, recuperação periódica e novos comandos de consola (`brics_live_status` e `brics_live_sync`).
+- Correção na ordem de incremento de `RoundsPlayed` em `RankStatsManager.RecordRoundEnd`.
+
+### v2.4.8
 - Jogadores com cargo 3 agora também podem usar o comando `!addserver <id>` (além do cargo 6).
 
 ### v2.4.7
@@ -377,6 +383,26 @@ dotnet build
 
 ### v1.0.0
 - ✅ Sistema de boas-vindas básico
+
+## 📚 Índice de Documentação
+
+### Sincronização de placar ao vivo (`LiveMatchCard`)
+- [01 — Arquitetura](docs/live-match/01-arquitetura.md)
+- [02 — Integração com a API (`POST /sala/live-state`)](docs/live-match/02-integracao-api.md)
+- [03 — Configuração](docs/live-match/03-configuracao.md)
+- [04 — Testes e Validação](docs/live-match/04-testes.md)
+- [05 — Instalação, Atualização e Rollback](docs/live-match/05-instalacao.md)
+
+### Outros documentos
+- [INSTALACAO.md](INSTALACAO.md) — Instalação base no servidor CS2
+- [SISTEMA-MIX.md](SISTEMA-MIX.md) — Fluxo automático do sistema MIX
+- [ROOM-CLOSE.md](ROOM-CLOSE.md) — Encerramento automático de salas (`POST /sala/encerrar`)
+- [RANKS.md](RANKS.md) — Estatísticas e ranking
+- [MVP_MUSIC.md](MVP_MUSIC.md) — Músicas MVP
+
+### Comandos de consola do Live Match
+- `brics_live_status` — Mostra estado, sala, servidor, placar, última sincronização, último HTTP e pendentes (sem expor tokens)
+- `brics_live_sync` — Solicita manualmente uma sincronização do estado atual da partida ativa
 
 ## 📄 Licença
 

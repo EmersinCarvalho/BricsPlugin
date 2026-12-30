@@ -17,16 +17,20 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
     private const int StableConnectionSeconds = 3;
     private readonly BasePlugin _plugin;
     private readonly IWarmupManager? _warmupManager;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
+    private readonly IMatchManager? _matchManager;
     private int _preparationGeneration;
     private int _forcedGeneration = -1;
     private bool _isWaitingForPlayers;
 
     public bool IsWaitingForPlayers => _isWaitingForPlayers;
 
-    public BeforeKnifeRoundManager(BasePlugin plugin, IWarmupManager? warmupManager = null)
+    public BeforeKnifeRoundManager(BasePlugin plugin, IWarmupManager? warmupManager = null, ILiveMatchStateManager? liveMatchStateManager = null, IMatchManager? matchManager = null)
     {
         _plugin = plugin;
         _warmupManager = warmupManager;
+        _liveMatchStateManager = liveMatchStateManager;
+        _matchManager = matchManager;
     }
 
     public void PrepareAndStart(MatchApiResponse config, Action<MatchApiResponse> startKnifeRound)
@@ -39,6 +43,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
         GameplayBotManager.ConfigureNoGameplayBots("pre-faca");
         EndDeathmatch();
         StartWaitingWarmup();
+        _liveMatchStateManager?.OnWarmupStarted(_matchManager?.GetCurrentMix(), config.MapList.FirstOrDefault());
         var requiredPlayers = GetRequiredPlayerIds(config);
         var connectedCount = CountConnectedMatchPlayers(requiredPlayers);
         Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Aguardando jogadores para a faca: {ChatColors.Green}{connectedCount}/{requiredPlayers.Count}{ChatColors.Default}.");
@@ -95,6 +100,7 @@ public class BeforeKnifeRoundManager : IBeforeKnifeRoundManager
                 {
                     _isWaitingForPlayers = true;
                     StartWaitingWarmup();
+        _liveMatchStateManager?.OnWarmupStarted(_matchManager?.GetCurrentMix(), config.MapList.FirstOrDefault());
                     WaitForAllPlayers(config, requiredPlayers, startKnifeRound, generation, 0, 0);
                     return;
                 }

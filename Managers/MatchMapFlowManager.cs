@@ -9,12 +9,14 @@ public class MatchMapFlowManager
     private readonly BasePlugin _plugin;
     private readonly IMatchManager? _matchManager;
     private readonly IWarmupManager? _warmupManager;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
 
-    public MatchMapFlowManager(BasePlugin plugin, IMatchManager? matchManager, IWarmupManager? warmupManager)
+    public MatchMapFlowManager(BasePlugin plugin, IMatchManager? matchManager, IWarmupManager? warmupManager, ILiveMatchStateManager? liveMatchStateManager = null)
     {
         _plugin = plugin;
         _matchManager = matchManager;
         _warmupManager = warmupManager;
+        _liveMatchStateManager = liveMatchStateManager;
     }
 
     public void OnMapStart(string mapName)
@@ -24,7 +26,11 @@ public class MatchMapFlowManager
 
         if (_matchManager?.TryLoadSavedMixState() == true)
         {
-            if (_matchManager.GetCurrentMix()?.IsStarted == true)
+            var restoredMix = _matchManager.GetCurrentMix();
+            if (restoredMix != null)
+                _liveMatchStateManager?.OnMatchLoaded(restoredMix, mapName);
+
+            if (restoredMix?.IsStarted == true)
             {
                 _matchManager.ContinueStartedMatchAfterMapLoad();
                 return;

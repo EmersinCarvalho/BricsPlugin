@@ -59,6 +59,50 @@ public static class BricsCvars
     public const float MvpMusicRefreshIntervalSeconds = 60f;
     public const bool MvpMusicDiagnosticLogs = false;
 
+    // Live Match State (POST /sala/live-state). Reutiliza BackendBaseUrl e BRICS_LIVE_STATE_API_TOKEN / BRICS_MATCH_API_TOKEN.
+    public static bool LiveMatchEnabled => ParseBoolEnv("BRICS_LIVE_MATCH_ENABLED", true);
+    public static string LiveMatchApiUrl => Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_API_URL")?.Trim() ?? string.Empty;
+    public static string LiveMatchApiToken => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_API_TOKEN"))
+        ? MatchApiToken
+        : Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_API_TOKEN")!.Trim();
+    public static int LiveMatchSyncIntervalSeconds => Math.Max(5, ParseIntEnv("BRICS_LIVE_STATE_SYNC_INTERVAL_SECONDS", 30));
+    public static int LiveMatchTimeoutSeconds => Math.Clamp(ParseIntEnv("BRICS_LIVE_STATE_TIMEOUT_SECONDS", 5), 1, 30);
+    public static int LiveMatchMaxRetries => Math.Clamp(ParseIntEnv("BRICS_LIVE_STATE_MAX_RETRIES", 3), 0, 10);
+    public static bool LiveMatchDebug => ParseBoolEnv("BRICS_LIVE_STATE_DEBUG", false);
+
+    public static string BuildLiveMatchApiUrl(string? configuredUrl, string backendBaseUrl)
+    {
+        var explicitUrl = configuredUrl?.Trim();
+        if (!string.IsNullOrWhiteSpace(explicitUrl))
+            return explicitUrl;
+
+        var baseUrl = backendBaseUrl?.Trim().TrimEnd('/') ?? string.Empty;
+        return string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : $"{baseUrl}/sala/live-state";
+    }
+
+    private static bool ParseBoolEnv(string name, bool defaultValue)
+    {
+        var raw = Environment.GetEnvironmentVariable(name)?.Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+            return defaultValue;
+
+        if (bool.TryParse(raw, out var parsed))
+            return parsed;
+
+        return raw switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => defaultValue
+        };
+    }
+
+    private static int ParseIntEnv(string name, int defaultValue)
+    {
+        var raw = Environment.GetEnvironmentVariable(name)?.Trim();
+        return int.TryParse(raw, out var parsed) ? parsed : defaultValue;
+    }
+
     public static BricsConfig CreateConfig()
     {
         return new BricsConfig
@@ -90,7 +134,14 @@ public static class BricsCvars
             MvpMusicKeepDefaultWhenNoSelection = MvpMusicKeepDefaultWhenNoSelection,
             MvpMusicPageUrl = MvpMusicPageUrl,
             MvpMusicRefreshIntervalSeconds = MvpMusicRefreshIntervalSeconds,
-            MvpMusicDiagnosticLogs = MvpMusicDiagnosticLogs
+            MvpMusicDiagnosticLogs = MvpMusicDiagnosticLogs,
+            LiveMatchEnabled = LiveMatchEnabled,
+            LiveMatchApiUrl = LiveMatchApiUrl,
+            LiveMatchApiToken = LiveMatchApiToken,
+            LiveMatchSyncIntervalSeconds = LiveMatchSyncIntervalSeconds,
+            LiveMatchTimeoutSeconds = LiveMatchTimeoutSeconds,
+            LiveMatchMaxRetries = LiveMatchMaxRetries,
+            LiveMatchDebug = LiveMatchDebug
         };
     }
 }

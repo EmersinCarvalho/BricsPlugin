@@ -6,6 +6,8 @@ using Brics.Cvars;
 using Brics.Managers;
 using Brics.Commands;
 using Brics.Models;
+using Brics.Services;
+using System.Text.Json;
 
 namespace Brics;
 
@@ -62,6 +64,15 @@ public class BricsConfig
     public string MvpMusicPageUrl { get; set; } = BricsCvars.MvpMusicPageUrl;
     public float MvpMusicRefreshIntervalSeconds { get; set; } = BricsCvars.MvpMusicRefreshIntervalSeconds;
     public bool MvpMusicDiagnosticLogs { get; set; } = BricsCvars.MvpMusicDiagnosticLogs;
+
+    // Live Match State (POST /sala/live-state)
+    public bool LiveMatchEnabled { get; set; } = BricsCvars.LiveMatchEnabled;
+    public string LiveMatchApiUrl { get; set; } = BricsCvars.LiveMatchApiUrl;
+    public string LiveMatchApiToken { get; set; } = BricsCvars.LiveMatchApiToken;
+    public int LiveMatchSyncIntervalSeconds { get; set; } = BricsCvars.LiveMatchSyncIntervalSeconds;
+    public int LiveMatchTimeoutSeconds { get; set; } = BricsCvars.LiveMatchTimeoutSeconds;
+    public int LiveMatchMaxRetries { get; set; } = BricsCvars.LiveMatchMaxRetries;
+    public bool LiveMatchDebug { get; set; } = BricsCvars.LiveMatchDebug;
 }
 
 /// <summary>
@@ -70,7 +81,7 @@ public class BricsConfig
 public class Brics : BasePlugin
 {
     public override string ModuleName => "Brics";
-    public override string ModuleVersion => "2.4.8";
+    public override string ModuleVersion => "2.4.9";
     public override string ModuleAuthor => "Lapiz da Silva";
     public override string ModuleDescription => "Plugin Brics - Sistema modular de boas-vindas, cargos, comandos e MIX";
 
@@ -95,6 +106,7 @@ public class Brics : BasePlugin
     private GameEventManager? _gameEventManager;
     private RoomCloseManager? _roomCloseManager;
     private MvpMusicModule? _mvpMusicModule;
+    private ILiveMatchStateManager? _liveMatchStateManager;
     private ServerSelectionStore? _serverSelectionStore;
     private string? _currentMapName;
 
@@ -114,9 +126,9 @@ public class Brics : BasePlugin
 
         // Inicializa os Managers
         InitializeManagers();
-        _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager);
-        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager, _matchManager, _mvpMusicModule);
-        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager, _mvpMusicModule);
+        _matchMapFlowManager = new MatchMapFlowManager(this, _matchManager, _warmupManager, _liveMatchStateManager);
+        _playerConnectionManager = new PlayerConnectionManager(this, _welcomeManager, _cargoManager, _warmupManager, _matchManager, _mvpMusicModule, _liveMatchStateManager);
+        _gameEventManager = new GameEventManager(this, _matchManager, _knifeRoundManager, _matchRoundLiveManager, _warmupManager, _rankStatsManager, _roomCloseManager, _mvpMusicModule, _liveMatchStateManager);
 
         // Inicializa os Commands
         InitializeCommands();
@@ -166,6 +178,7 @@ public class Brics : BasePlugin
             Console.WriteLine($"[Brics] Demo API URL: {Config.DemoApiUrl}");
 
         Console.WriteLine($"[Brics] Sistema MVP Music: {(Config.MvpMusicEnabled ? "ATIVO" : "INATIVO")}");
+        Console.WriteLine($"[BRICS] [LIVE STATE] Sistema ao vivo: {(Config.LiveMatchEnabled ? "ATIVO" : "INATIVO")} | intervalo={Config.LiveMatchSyncIntervalSeconds}s | timeout={Config.LiveMatchTimeoutSeconds}s | retries={Config.LiveMatchMaxRetries}");
 
         Console.WriteLine("[Brics] ========================================");
         Console.WriteLine("[Brics] Plugin carregado com sucesso!");
@@ -196,6 +209,7 @@ public class Brics : BasePlugin
             Console.WriteLine($"[Brics] [Server] Falha ao inicializar persistencia da selecao: {ex.Message}");
         }
         Console.WriteLine("[Brics] Configuração interna carregada de Cvars/BricsCvars.cs");
+        ApplyOptionalLiveMatchJsonConfig();
     }
 
     /// <summary>
@@ -243,6 +257,24 @@ public class Brics : BasePlugin
         _mvpMusicModule = new MvpMusicModule(this, Config, _cargoManager);
         Console.WriteLine($"[Brics] [Init] MvpMusicModule inicializado: {(Config.MvpMusicEnabled ? "ativo" : "inativo")}");
 
+        var liveMatchOptions = new LiveMatchConfigOptions(
+            Enabled: Config.LiveMatchEnabled,
+            ApiUrl: BricsCvars.BuildLiveMatchApiUrl(Config.LiveMatchApiUrl, Config.BackendBaseUrl),
+            ApiToken: Config.LiveMatchApiToken,
+            SyncIntervalSeconds: Config.LiveMatchSyncIntervalSeconds,
+            TimeoutSeconds: Config.LiveMatchTimeoutSeconds,
+            MaxRetries: Config.LiveMatchMaxRetries,
+            Debug: Config.LiveMatchDebug);
+        ILiveMatchApiClient? liveMatchApiClient = liveMatchOptions.Enabled
+            ? new LiveMatchApiClient(liveMatchOptions, Path.Combine(ModuleDirectory, "live_state_failed"))
+            : null;
+        _liveMatchStateManager = new LiveMatchStateManager(
+            liveMatchOptions,
+            liveMatchApiClient,
+            _rankStatsManager,
+            new Cs2LiveMatchGameStateProvider(this),
+            Path.Combine(ModuleDirectory, "live_state_seq"));
+
         // Match Manager (MIX System)
         if (!string.IsNullOrWhiteSpace(Config.BackendBaseUrl))
         {
@@ -266,7 +298,7 @@ public class Brics : BasePlugin
             _warmupManager.SetMatchManager(_matchManager);
             
             // Before Knife Round Manager
-            _beforeKnifeRoundManager = new BeforeKnifeRoundManager(this, _warmupManager);
+            _beforeKnifeRoundManager = new BeforeKnifeRoundManager(this, _warmupManager, _liveMatchStateManager, _matchManager);
             Console.WriteLine($"[Brics] [Init] ✓ BeforeKnifeRoundManager inicializado");
 
             // Knife Round Manager
@@ -274,7 +306,7 @@ public class Brics : BasePlugin
             Console.WriteLine($"[Brics] [Init] ✓ KnifeRoundManager inicializado");
 
             // Match Round Live Manager
-            _matchRoundLiveManager = new MatchRoundLiveManager(this, _rankStatsManager, Config.DemoAutoRecord ? _demoManager : null);
+            _matchRoundLiveManager = new MatchRoundLiveManager(this, _rankStatsManager, Config.DemoAutoRecord ? _demoManager : null, _liveMatchStateManager, _matchManager);
             Console.WriteLine($"[Brics] [Init] ✓ MatchRoundLiveManager inicializado");
 
             // Conecta LiveManager ao KnifeRoundManager
@@ -282,6 +314,11 @@ public class Brics : BasePlugin
 
             if (_matchManager is MatchManager readyMatchManager)
             {
+                readyMatchManager.SetOnMatchLoadedCallback(mix =>
+                {
+                    _liveMatchStateManager?.OnMatchLoaded(mix, _currentMapName);
+                });
+
                 readyMatchManager.SetOnMatchReadyCallback(config =>
                 {
                     if (_beforeKnifeRoundManager != null && _knifeRoundManager != null)
@@ -290,6 +327,7 @@ public class Brics : BasePlugin
 
                 readyMatchManager.SetOnMatchReplacementCallback((previousMatchId, newMatchId) =>
                 {
+                    _liveMatchStateManager?.QueueMatchCancelled($"substituida por #{newMatchId}");
                     if (_rankStatsManager?.IsTracking == true)
                     {
                         Console.WriteLine("[Brics] [Ranks] Enviando estatisticas parciais antes de substituir a partida");
@@ -304,6 +342,7 @@ public class Brics : BasePlugin
                         $"Nova partida #{newMatchId} substituiu a partida #{previousMatchId}",
                         announce: false,
                         demoFinalizationTimeout: TimeSpan.FromSeconds(10));
+                    _liveMatchStateManager?.OnMatchReset();
                 });
             }
         }
@@ -351,10 +390,10 @@ public class Brics : BasePlugin
             new FaltaCommands(_matchManager),
             new StartCommands(_matchManager, _cargoManager),
             new HelpCommands(_cargoManager),
-            new CancelarCommands(_matchManager, _cargoManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager, _rankStatsManager),
+            new CancelarCommands(_matchManager, _cargoManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager, _rankStatsManager, _liveMatchStateManager),
             new RrCommands(_knifeRoundManager),
             new FrrCommands(_beforeKnifeRoundManager, _cargoManager),
-            new PauseCommands(_cargoManager),
+            new PauseCommands(_cargoManager, _liveMatchStateManager),
             new SideChoiceCommands(_knifeRoundManager),
             new PlayerDisciplineCommands(_playerDisciplineManager, _cargoManager),
             new RestrictedUtilityCommands(_cargoManager, _matchManager),
@@ -368,6 +407,8 @@ public class Brics : BasePlugin
         AddCommand("css_demostatus", "Mostra o estado da gravacao CSTV/GOTV", OnDemoStatusCommand);
         AddCommand("css_roomclose_retry", "Retoma entrega suspensa: <matchid> <servidor_id> (console)", OnRoomCloseRetryCommand);
         AddCommand("css_roomclose_status", "Diagnostico do emissor: [matchid servidor_id] (console)", OnRoomCloseStatusCommand);
+        AddCommand("brics_live_status", "Mostra diagnostico da sincronizacao ao vivo (console)", OnLiveStatusCommand);
+        AddCommand("brics_live_sync", "Solicita sincronizacao manual do placar ao vivo (console)", OnLiveSyncCommand);
         Console.WriteLine("[Brics] [Init] Demo commands inicializados");
     }
 
@@ -515,6 +556,111 @@ public class Brics : BasePlugin
         _knifeRoundManager?.CancelKnifeRound();
         _demoManager?.StopDemo("fim ou troca de mapa");
         _matchRoundLiveManager?.StopLive();
+    }
+
+    private void ApplyOptionalLiveMatchJsonConfig()
+    {
+        try
+        {
+            var jsonPath = Path.Combine(ModuleDirectory, "live-match.json");
+            if (!File.Exists(jsonPath))
+                return;
+
+            using var document = JsonDocument.Parse(File.ReadAllText(jsonPath));
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return;
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_MATCH_ENABLED")) &&
+                TryGetBool(root, "LiveMatchEnabled", out var enabled))
+                Config.LiveMatchEnabled = enabled;
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_API_URL")) &&
+                TryGetString(root, "LiveMatchApiUrl", out var apiUrl))
+                Config.LiveMatchApiUrl = apiUrl;
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_API_TOKEN")) &&
+                string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_MATCH_API_TOKEN")) &&
+                TryGetString(root, "LiveMatchApiToken", out var apiToken) &&
+                !string.IsNullOrWhiteSpace(apiToken))
+                Config.LiveMatchApiToken = apiToken;
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_SYNC_INTERVAL_SECONDS")) &&
+                TryGetInt(root, "LiveMatchSyncIntervalSeconds", out var interval))
+                Config.LiveMatchSyncIntervalSeconds = Math.Max(5, interval);
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_TIMEOUT_SECONDS")) &&
+                TryGetInt(root, "LiveMatchTimeoutSeconds", out var timeout))
+                Config.LiveMatchTimeoutSeconds = Math.Clamp(timeout, 1, 30);
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_MAX_RETRIES")) &&
+                TryGetInt(root, "LiveMatchMaxRetries", out var retries))
+                Config.LiveMatchMaxRetries = Math.Clamp(retries, 0, 10);
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BRICS_LIVE_STATE_DEBUG")) &&
+                TryGetBool(root, "LiveMatchDebug", out var debug))
+                Config.LiveMatchDebug = debug;
+
+            Console.WriteLine($"[BRICS] [LIVE STATE] Configuracao opcional carregada de {jsonPath}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[BRICS] [LIVE STATE] Aviso ao ler live-match.json ({ex.GetType().Name}); mantendo configuracao padrao.");
+        }
+    }
+
+    private static bool TryGetBool(JsonElement root, string name, out bool value)
+    {
+        if (root.TryGetProperty(name, out var prop) && (prop.ValueKind == JsonValueKind.True || prop.ValueKind == JsonValueKind.False))
+        {
+            value = prop.GetBoolean();
+            return true;
+        }
+        value = false;
+        return false;
+    }
+
+    private static bool TryGetString(JsonElement root, string name, out string value)
+    {
+        if (root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            value = prop.GetString()?.Trim() ?? string.Empty;
+            return true;
+        }
+        value = string.Empty;
+        return false;
+    }
+
+    private static bool TryGetInt(JsonElement root, string name, out int value)
+    {
+        if (root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out value))
+            return true;
+        value = 0;
+        return false;
+    }
+
+    private void OnLiveStatusCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        if (player != null)
+        {
+            command.ReplyToCommand("[BRICS] [LIVE STATE] Comando permitido somente no console do servidor.");
+            return;
+        }
+
+        command.ReplyToCommand(_liveMatchStateManager?.GetDiagnosticStatus()
+            ?? "[BRICS] [LIVE STATE] Gerenciador nao inicializado.");
+    }
+
+    private void OnLiveSyncCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        if (player != null)
+        {
+            command.ReplyToCommand("[BRICS] [LIVE STATE] Comando permitido somente no console do servidor.");
+            return;
+        }
+
+        command.ReplyToCommand(_liveMatchStateManager?.RequestManualSync()
+            ?? "[BRICS] [LIVE STATE] Gerenciador nao inicializado.");
     }
 
     private void OnRoomCloseStatusCommand(CCSPlayerController? player, CommandInfo command)
@@ -779,6 +925,8 @@ public class Brics : BasePlugin
         _demoManager?.StopDemo("plugin descarregado");
         _gameEventManager?.Stop();
         _mvpMusicModule?.Dispose();
+        if (_liveMatchStateManager != null)
+            _ = _liveMatchStateManager.DisposeAsync();
         if (_roomCloseManager != null)
             _ = _roomCloseManager.DisposeAsync();
         Console.WriteLine("[Brics] Plugin descarregado com sucesso!");

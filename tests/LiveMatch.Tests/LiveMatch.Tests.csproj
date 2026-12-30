@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Models/MatchModels.cs" Link="Models/MatchModels.cs" />
+    <Compile Include="../../Models/RankStatsModels.cs" Link="Models/RankStatsModels.cs" />
+    <Compile Include="../../Models/RoomCloseModels.cs" Link="Models/RoomCloseModels.cs" />
+    <Compile Include="../../Models/LiveMatchTeamPayload.cs" Link="Models/LiveMatchTeamPayload.cs" />
+    <Compile Include="../../Models/LiveMatchPlayerPayload.cs" Link="Models/LiveMatchPlayerPayload.cs" />
+    <Compile Include="../../Models/LiveMatchStatePayload.cs" Link="Models/LiveMatchStatePayload.cs" />
+    <Compile Include="../../Services/LiveMatchApiClient.cs" Link="Services/LiveMatchApiClient.cs" />
+    <Compile Include="../../Managers/RankApiClient.cs" Link="Managers/RankApiClient.cs" />
+    <Compile Include="../../Managers/RankStatsManager.cs" Link="Managers/RankStatsManager.cs" />
+    <Compile Include="../../Managers/LiveMatchStateManager.cs" Link="Managers/LiveMatchStateManager.cs" />
+    <Compile Include="../../Managers/GameEventManager.cs" Link="Managers/GameEventManager.cs" />
+    <Compile Include="../../Managers/RoomCloseManager.cs" Link="Managers/RoomCloseManager.cs" />
+    <Compile Include="../../Commands/PauseCommands.cs" Link="Commands/PauseCommands.cs" />
+    <Compile Include="../../Commands/CancelarCommands.cs" Link="Commands/CancelarCommands.cs" />
+  </ItemGroup>
+</Project>

@@ -22,6 +22,8 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
     private readonly IBeforeMatchRoundLiveManager _beforeLiveManager;
     private readonly IRankStatsManager? _rankStatsManager;
     private readonly IDemoManager? _demoManager;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
+    private readonly IMatchManager? _matchManager;
     private MatchApiResponse? _matchConfig;
     private bool _team1IsCT;
     private bool _isLive;
@@ -30,11 +32,13 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
     public bool IsLive => _isLive;
     public bool HasLiveStarted { get; private set; }
 
-    public MatchRoundLiveManager(BasePlugin plugin, IRankStatsManager? rankStatsManager = null, IDemoManager? demoManager = null)
+    public MatchRoundLiveManager(BasePlugin plugin, IRankStatsManager? rankStatsManager = null, IDemoManager? demoManager = null, ILiveMatchStateManager? liveMatchStateManager = null, IMatchManager? matchManager = null)
     {
         _plugin = plugin;
         _rankStatsManager = rankStatsManager;
         _demoManager = demoManager;
+        _liveMatchStateManager = liveMatchStateManager;
+        _matchManager = matchManager;
         _beforeLiveManager = new BeforeMatchRoundLiveManager(plugin);
     }
 
@@ -110,6 +114,8 @@ public class MatchRoundLiveManager : IMatchRoundLiveManager
 
             var ctName = team1IsCT ? config.Team1.Name : config.Team2.Name;
             HasLiveStarted = true;
+            var serverId = _matchManager?.SelectedServerId ?? _matchManager?.GetCurrentMix()?.ServerId ?? 0;
+            _liveMatchStateManager?.OnMatchLiveStarted(config, serverId, team1IsCT);
             var tName = team1IsCT ? config.Team2.Name : config.Team1.Name;
 
             Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} PARTIDA AO VIVO! Boa sorte!");

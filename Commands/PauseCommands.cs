@@ -8,10 +8,12 @@ namespace Brics.Commands;
 public class PauseCommands
 {
     private readonly ICargoManager? _cargoManager;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
 
-    public PauseCommands(ICargoManager? cargoManager)
+    public PauseCommands(ICargoManager? cargoManager, ILiveMatchStateManager? liveMatchStateManager = null)
     {
         _cargoManager = cargoManager;
+        _liveMatchStateManager = liveMatchStateManager;
     }
 
     public HookResult ProcessPauseCommand(CCSPlayerController? player, string mensagem)
@@ -34,11 +36,13 @@ public class PauseCommands
         if (isPause)
         {
             Server.ExecuteCommand("mp_pause_match");
+            _liveMatchStateManager?.QueuePauseStateChanged(true);
             Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Partida pausada por {ChatColors.Yellow}{player.PlayerName}{ChatColors.Default}.");
         }
         else
         {
             Server.ExecuteCommand("mp_unpause_match");
+            _liveMatchStateManager?.QueuePauseStateChanged(false);
             Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Partida retomada por {ChatColors.Yellow}{player.PlayerName}{ChatColors.Default}.");
         }
 

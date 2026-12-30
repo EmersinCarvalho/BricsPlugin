@@ -76,3 +76,35 @@ public class RankPlayerStatsPayload
     [JsonPropertyName("rounds_lost")]
     public int RoundsLost { get; set; }
 }
+
+/// <summary>
+/// Fotografia imutavel e somente-leitura do estado atual da partida no RankStatsManager.
+/// Nao altera a coleta nem aciona envio ou reset do ranking oficial.
+/// </summary>
+public sealed record RankMatchSnapshot(
+    long MatchId,
+    string Map,
+    string Team1Name,
+    string Team2Name,
+    bool Team1IsCtStart,
+    bool Team1IsCurrentlyCt,
+    DateTime StartedAtUtc,
+    int RoundsPlayed,
+    int Team1Rounds,
+    int Team2Rounds,
+    IReadOnlyList<RankPlayerSnapshot> Players);
+
+public sealed record RankPlayerSnapshot(
+    string SteamId,
+    string Name,
+    string ApiTeam,
+    int Kills,
+    int Deaths,
+    int Assists,
+    int Headshots,
+    int Damage,
+    int Plants,
+    int Defuses,
+    int Mvps,
+    int RoundsWon,
+    int RoundsLost);

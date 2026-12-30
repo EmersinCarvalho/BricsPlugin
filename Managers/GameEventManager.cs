@@ -22,6 +22,7 @@ public class GameEventManager
     private bool _resettingAfterLiveEnd;
     private readonly RoomCloseManager? _roomCloseManager;
     private readonly IMvpMusicRoundHandler? _mvpMusicModule;
+    private readonly ILiveMatchStateManager? _liveMatchStateManager;
     private readonly CancellationTokenSource _stop = new();
 
     public GameEventManager(
@@ -32,7 +33,8 @@ public class GameEventManager
         IWarmupManager? warmupManager,
         IRankStatsManager? rankStatsManager = null,
         RoomCloseManager? roomCloseManager = null,
-        IMvpMusicRoundHandler? mvpMusicModule = null)
+        IMvpMusicRoundHandler? mvpMusicModule = null,
+        ILiveMatchStateManager? liveMatchStateManager = null)
     {
         _plugin = plugin;
         _matchManager = matchManager;
@@ -42,11 +44,19 @@ public class GameEventManager
         _rankStatsManager = rankStatsManager;
         _roomCloseManager = roomCloseManager;
         _mvpMusicModule = mvpMusicModule;
+        _liveMatchStateManager = liveMatchStateManager;
     }
 
     public HookResult OnRoundEnd(EventRoundEnd @event)
     {
         _rankStatsManager?.RecordRoundEnd(@event);
+
+        if (_knifeRoundManager?.IsActive != true &&
+            _matchRoundLiveManager?.IsLive == true &&
+            _matchRoundLiveManager.HasLiveStarted)
+        {
+            _liveMatchStateManager?.QueueRoundEndUpdate();
+        }
 
         if (_knifeRoundManager == null || !_knifeRoundManager.IsActive)
             return HookResult.Continue;
@@ -71,6 +81,8 @@ public class GameEventManager
 
         _resettingAfterLiveEnd = true;
         Server.PrintToChatAll($" {ChatColors.Gold}[BRICS]{ChatColors.Default} Partida finalizada. Voltando ao aquecimento...");
+        // Captura snapshot final sincronamente ANTES de FinishAndSendAsync() resetar o RankStatsManager.
+        _liveMatchStateManager?.QueueMatchFinished();
         // FinishAndSendAsync captures all players/stats synchronously before its first await.
         _ = _rankStatsManager?.FinishAndSendAsync();
         _ = Task.Run(() => PersistEndAsync(payload, endedMix!));
@@ -117,9 +129,12 @@ public class GameEventManager
                         return;
                     // An admin may have cancelled A and loaded B while persistence/reset waited.
                     if (ReferenceEquals(_matchManager?.GetCurrentMix(), endedMix))
+                    {
                         MatchResetManager.ResetToInitialState(
                             _matchManager, _warmupManager, _knifeRoundManager, _matchRoundLiveManager,
                             "[BRICS] Partida finalizada. Reiniciando aquecimento...", announce: false);
+                        _liveMatchStateManager?.OnMatchReset();
+                    }
                     _resettingAfterLiveEnd = false;
                 });
             });
@@ -137,6 +152,8 @@ public class GameEventManager
     public HookResult OnRoundStart()
     {
         _matchRoundLiveManager?.OnRoundStart();
+        if (_matchRoundLiveManager?.IsLive == true && _matchRoundLiveManager.HasLiveStarted)
+            _liveMatchStateManager?.OnRoundStart();
         _mvpMusicModule?.OnRoundStart();
         return HookResult.Continue;
     }
@@ -147,6 +164,7 @@ public class GameEventManager
         if (_knifeRoundManager?.IsActive == true)
             return HookResult.Continue;
 
+        _rankStatsManager?.RecordRoundMvp(@event);
         return _mvpMusicModule?.OnRoundMvp(@event) ?? HookResult.Continue;
     }
 

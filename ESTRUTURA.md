@@ -194,6 +194,13 @@ private void InitializeCommands()
 - Fácil manutenção
 - Mudanças seguras e isoladas
 
+## Módulos de Placar em Tempo Real (`LiveMatchCard`)
+
+- `Models/LiveMatchStatePayload.cs`, `Models/LiveMatchTeamPayload.cs`, `Models/LiveMatchPlayerPayload.cs` — DTOs alinhados ao contrato `POST /sala/live-state`
+- `Services/LiveMatchApiClient.cs` — Cliente HTTP reutilizável, validação HTTPS/token, backoff, `429 Retry-After` e fallback local do estado final
+- `Managers/LiveMatchStateManager.cs` — Captura via `ILiveMatchGameStateProvider`, fila assíncrona limitada com coalescência, sequência monotónica persistente (`live_state_seq/`) e recuperação periódica
+- `docs/live-match/` — Documentação modular (`01-arquitetura.md` a `05-instalacao.md`)
+
 ## Notas Importantes
 
 1. **Compatibilidade**: A funcionalidade do plugin permanece a mesma, apenas a estrutura interna mudou.

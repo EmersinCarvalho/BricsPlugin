@@ -15,5 +15,6 @@
     <Compile Include="../../Commands/SideChoiceCommands.cs" Link="SideChoiceCommands.cs" />
     <Compile Include="../../Models/RoomCloseModels.cs" Link="RoomCloseModels.cs" />
     <Compile Include="../../Models/MatchModels.cs" Link="MatchModels.cs" />
+    <Compile Include="../../Models/RankStatsModels.cs" Link="RankStatsModels.cs" />
   </ItemGroup>
 </Project>
